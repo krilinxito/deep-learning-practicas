@@ -1,0 +1,7 @@
+dataset,modelo,parámetros,épocas,tiempo (min),métrica principal,valor,métrica secundaria,valor 2
+Tatoeba,Seq2Seq,6941504,12,45.5,BLEU,21.09,chrF,41.68
+Tatoeba,Seq2Seq + atención,7204160,11,49.1,BLEU,34.27,chrF,56.23
+Tatoeba,Transformer,10106688,10,96.3,BLEU,42.69,chrF,62.56
+SNLI,BiLSTM,3614211,5,23.2,accuracy,0.6571,F1 macro,0.6552
+SNLI,Transformer,4670211,6,70.3,accuracy,0.7058,F1 macro,0.7033
+SNLI,BERT preentrenado,11171331,2,24.7,accuracy,0.8112,F1 macro,0.8111

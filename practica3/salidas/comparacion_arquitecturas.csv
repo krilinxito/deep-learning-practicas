@@ -1,0 +1,6 @@
+arquitectura,parámetros,accuracy train,accuracy val (final),brecha,val_loss mínima,época de val_loss mínima,val_loss final
+"Poco profunda (64), sin Dropout",50890,0.9133,0.8924,0.0209,0.3143,18,0.3168
+"256-128, sin Dropout",235146,0.9268,0.8927,0.0341,0.3075,7,0.3522
+"256-128, Dropout 0.3 (propuesta)",235146,0.9165,0.8963,0.0202,0.2909,16,0.2957
+"512-256-128, sin Dropout",567434,0.9293,0.8955,0.0338,0.3094,5,0.395
+"512-256-128, Dropout 0.3",567434,0.9181,0.8974,0.0207,0.2903,16,0.2935

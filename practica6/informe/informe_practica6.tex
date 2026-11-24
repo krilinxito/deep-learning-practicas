@@ -1,0 +1,195 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+% enlace al notebook (Google Colab / Drive)
+\newcommand{\enlacenotebook}{\url{https://colab.research.google.com/drive/1OiK0vL7sDElupSN7U9II69Ketie9GfU-}}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 6 — Seq2Seq y Transformers}\\[2pt]
+\large Traducción inglés$\rightarrow$español (Tatoeba) e inferencia textual (SNLI) con PyTorch}
+\author{Maximiliano Gomez Mallo}
+\date{24 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook:} \enlacenotebook
+\end{center}
+
+\section{Datasets y planteamiento}
+Se eligió un dataset de cada lista del enunciado y en cada uno se compararon modelos de las tres ``generaciones'':
+red recurrente sin atención, red recurrente con atención y Transformer.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l X X l@{}}
+\toprule
+Tipo & Dataset & Modelos & Métrica \\
+\midrule
+Seq2Seq & \textbf{Tatoeba} en$\rightarrow$es (118\,964 pares de frases) & Seq2Seq GRU; Seq2Seq GRU + atención Bahdanau;
+Transformer encoder–decoder & BLEU, chrF \\
+Transformers & \textbf{SNLI} (premisa + hipótesis $\rightarrow$ implicación / neutral / contradicción) & BiLSTM;
+Transformer encoder desde cero; BERT mini preentrenado (\emph{fine-tuning}) & Accuracy, F1 macro \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{-0.2cm}
+Tatoeba es el corpus clásico para traductores Seq2Seq: frases cortas, varias traducciones válidas por frase y la
+morfología rica del español como dificultad. SNLI es la tarea de referencia para Transformers tipo BERT: obliga a
+relacionar dos frases. Todo se implementó en \textbf{PyTorch} y se entrenó en la \textbf{CPU} de una PC (i5-12600H):
+la GPU gratuita de Colab cortó la sesión por límites de uso tras $\sim$2 h, y en CPU repetir los 6 modelos en Keras
+habría duplicado las 5 h 15 min de ejecución. Cada modelo se guarda al terminar y se recarga si la ejecución se reinicia.
+
+\section{Exploración y preprocesamiento}
+\begin{itemize}
+\item \textbf{Tatoeba.} Frases cortas (media 6 palabras, 99\,\% $\le$ 15). 12\,448 frases inglesas tienen varias
+traducciones (hasta 24), por lo que la división 80/10/10 se hizo \emph{por frase inglesa} (sin fuga entre conjuntos) y
+BLEU se calculó contra \emph{todas} las referencias (10\,286 frases de prueba). El español tiene el doble de palabras
+distintas que el inglés (26\,k frente a 13\,k; 5\,544 palabras para cubrir el 95\,\% del texto, frente a 2\,061) por la
+conjugación. Esto justifica la \textbf{tokenización subword}: un BPE de 8\,000 piezas por idioma, entrenado solo con
+entrenamiento (\emph{entendieron} $\rightarrow$ \texttt{\_entend ieron} (\texttt{\_} marca el inicio de palabra)), sin palabras desconocidas. Se normalizó a
+Unicode NFC y minúsculas, se agregaron \texttt{[BOS]}/\texttt{[EOS]} (\emph{teacher forcing}: el decoder recibe
+\texttt{[BOS]}+frase y predice frase+\texttt{[EOS]}), se descartaron 69 pares de más de 32 piezas y se rellenó al final
+con 0 más \textbf{máscaras} de relleno (en atención y pérdida) y \texttt{pack\_padded\_sequence} en las GRU.
+\item \textbf{SNLI.} Se descartaron los pares sin consenso (\texttt{-1}) y se tomó una submuestra de 100\,000 pares de
+entrenamiento (por tiempo en CPU); validación y prueba oficiales ($\sim$9.8\,k cada una). Clases balanceadas (34\,\% la
+mayoritaria). La exploración mostró pistas superficiales en la hipótesis: las de implicación son más cortas y comparten
+más palabras con la premisa (solapamiento 0.62 frente a 0.45), y palabras como \emph{sleeping, no, cat} delatan la
+contradicción. Una regresión logística que \textbf{solo ve la hipótesis} logra \textbf{62.6\,\%}: es el sesgo de
+anotación conocido de SNLI, que se usa como línea base. Preprocesamiento: WordPiece de 10\,000 piezas, par codificado
+como \texttt{[CLS] premisa [SEP] hipótesis [SEP]} con embedding de segmento, truncado/relleno a 64 piezas (0.15\,\%
+truncados) y máscara de atención. BERT usa su propio WordPiece de 30\,522 piezas.
+\end{itemize}
+
+\section{Arquitectura y justificación}
+\textbf{Traducción.} Los tres modelos comparten embeddings de 256, vocabularios y entrenamiento (Adam, recorte del
+gradiente a norma 1, lotes de 256, \emph{early stopping} con paciencia 2, entropía cruzada que ignora el relleno). El
+\textbf{Seq2Seq} usa una GRU encoder cuyo último estado inicializa una GRU decoder: toda la frase pasa por un vector de
+256 números. El modelo \textbf{con atención} agrega atención aditiva de Bahdanau,
+$e_{ij}=v^\top\tanh(W_q s_i + W_k h_j)$, $c_i=\sum_j \mathrm{softmax}_j(e_{ij})\,h_j$, calculada con la salida del
+decoder (ubicación de Luong, que permite procesar la secuencia de una vez). El \textbf{Transformer} encoder–decoder
+(3+3 bloques Pre-LN, 4 cabezas, FF 512, codificación posicional sinusoidal) usa auto-atención en el encoder,
+auto-atención con \emph{máscara causal} y atención cruzada en el decoder. Se eligió encoder–decoder porque hay que
+\emph{generar} una secuencia. La traducción de prueba se hace con decodificación voraz.
+
+\textbf{SNLI.} La salida es una sola etiqueta, así que basta un \emph{encoder}: el vector de la posición
+\texttt{[CLS]} pasa a una capa de 3 clases. La \textbf{BiLSTM} (256 por dirección) es la referencia recurrente. El
+\textbf{Transformer desde cero} tiene 4 bloques con $d=256$ y 4 cabezas. \textbf{BERT mini}
+(\texttt{google/bert\_uncased\_L-4\_H-256\_A-4}) tiene \emph{exactamente} esos tamaños pero viene preentrenado. Así la
+comparación aísla el efecto del preentrenamiento. Se ajustó 2 épocas con AdamW (1e-4) y calentamiento lineal.
+
+\section{Resultados}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}ll rrr cc@{}}
+\toprule
+Dataset & Modelo & Parám. & Épocas & Tiempo CPU & Métrica principal & Secundaria \\
+\midrule
+\multirow{3}{*}{Tatoeba} & Seq2Seq (GRU) & 6.9 M & 12 & 45 min & BLEU 21.1 & chrF 41.7 \\
+& Seq2Seq + atención & 7.2 M & 11 & 49 min & BLEU 34.3 & chrF 56.2 \\
+& Transformer & 10.1 M & 10 & 96 min & \textbf{BLEU 42.7} & \textbf{chrF 62.6} \\
+\midrule
+\multirow{4}{*}{SNLI} & Solo hipótesis (reg. logística) & — & — & s & acc. 0.626 & — \\
+& BiLSTM & 3.6 M & 5 & 23 min & acc. 0.657 & F1 0.655 \\
+& Transformer desde cero & 4.7 M & 6 & 70 min & acc. 0.706 & F1 0.703 \\
+& BERT mini preentrenado & 11.2 M & 2 & 25 min & \textbf{acc. 0.811} & \textbf{F1 0.811} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados en el conjunto de prueba.}
+\end{table}
+
+\vspace{-0.4cm}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.62\textwidth]{figuras/bleu_por_longitud.png}
+\vspace{-0.3cm}
+\caption{Tatoeba: BLEU en prueba según la longitud de la frase de entrada.}
+\end{figure}
+
+\vspace{-0.3cm}
+\section{Análisis de resultados}
+\textbf{Seq2Seq vs atención vs Transformer.} La atención es el salto mayor: con solo un 4\,\% más de parámetros sube
+13 puntos de BLEU (21.1 $\rightarrow$ 34.3). El análisis por longitud muestra la causa: sin atención el BLEU cae a un
+cuarto entre frases de 1–4 palabras (29.6) y de 15 o más (7.1), porque toda la frase debe caber en un único vector (el
+\emph{cuello de botella}). Con atención cae a algo más de la mitad (38.9 $\rightarrow$ 22.4). El mapa de atención
+muestra que el modelo aprendió \emph{sin supervisión} una alineación casi diagonal entre idiomas (no$\leftrightarrow$don't,
+terminar$\leftrightarrow$finish, informe$\leftrightarrow$report). El Transformer suma otros 8 puntos (42.7) y es mejor
+en todas las longitudes. Su mapa de la última capa es más difuso, porque la alineación se reparte entre capas y cabezas.
+En los tres modelos la pérdida de validación se estanca tras $\sim$8 épocas mientras la de entrenamiento sigue bajando
+(sobreajuste, cortado por el \emph{early stopping}). \emph{Errores:} el Seq2Seq produce frases fluidas pero ajenas a
+la fuente (actúa casi como un modelo de lenguaje). Los tres cambian palabras por otras frecuentes (\emph{el pan está
+llorado}). La decodificación voraz genera repeticiones (\emph{``el reporte para el reporte para\ldots''}). Además, BLEU
+castiga traducciones correctas con otras palabras (\emph{volveré a las 6:00}), por lo que se reporta también chrF.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/mapas_atencion.png}
+\vspace{-0.3cm}
+\caption{Mapas de atención (fila = pieza generada en español, columna = pieza inglesa) del Seq2Seq con atención y de
+la última capa del Transformer (promedio de las 4 cabezas).}
+\end{figure}
+
+\textbf{SNLI: RNN vs Transformer vs preentrenamiento.} La BiLSTM apenas supera a la línea base que no ve la premisa
+(65.7 frente a 62.6\,\%). El Transformer desde cero gana 5 puntos, sobre todo en pares de mucho solapamiento (0.76
+frente a 0.67), donde la auto-atención puede alinear cada palabra de la hipótesis con la premisa. BERT mini, con los
+\emph{mismos} bloques, gana 10 puntos más (81.1\,\%) en un tercio del tiempo de entrenamiento: el conocimiento del
+idioma adquirido en el preentrenamiento pesa más que la arquitectura. El dato más revelador son los 3\,679 pares de
+prueba que la línea base solo-hipótesis falla. Ahí la BiLSTM acierta el 34\,\% (azar), el Transformer el 46\,\% y BERT
+el 67\,\%: los modelos desde cero dependen en gran parte de atajos de la hipótesis. Lo confirma la negación: las
+hipótesis con \emph{no/not} son \emph{más fáciles} para ellos (73–80\,\%), porque el 70\,\% son contradicciones. En las
+matrices de confusión, BiLSTM y Transformer confunden a menudo implicación con contradicción (703 y 542 casos), algo
+raro en BERT (177). Neutral es la clase más difícil para todos, porque exige notar información que \emph{falta} en la
+premisa. Varios errores de BERT son discutibles incluso para una persona, y otros requieren conocimiento del mundo
+(\emph{Marco Polo} es un juego de pileta).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/snli_confusion.png}
+\vspace{-0.3cm}
+\caption{SNLI: matrices de confusión en prueba.}
+\end{figure}
+
+\vspace{-0.3cm}
+\textbf{Comparación de frameworks.} Esta práctica usó solo PyTorch. La comparación se apoya en la Práctica 5, que
+implementó los mismos modelos en los dos frameworks con resultados equivalentes. Keras es más conciso
+(\texttt{model.fit}, callbacks, máscaras automáticas con \texttt{mask\_zero}). En PyTorch hay que escribir el bucle y
+las máscaras (con la convención inversa: \texttt{key\_padding\_mask=True} significa \emph{ignorar}), pero para
+arquitecturas no estándar resultó más cómodo. La atención de Bahdanau, el decodificador voraz, la extracción de mapas
+de atención y el \emph{fine-tuning} de BERT (ecosistema Hugging Face nativo) se integraron con el mismo código. Una
+diferencia práctica: \texttt{nn.Embedding} se inicializa con desviación 1 (Keras usa $\pm$0.05). Multiplicado por
+$\sqrt{d}=16$, ocultaba la codificación posicional (val\_loss 2.26 frente a 1.61 en Keras en una prueba en Colab), y
+hubo que inicializarlo con desviación $d^{-1/2}$. En coste, el Transformer tardó $\sim$2$\times$ por época que las
+RNN en CPU (10 frente a 4–5 min). Su ventaja de paralelismo se aprovecha sobre todo en GPU.
+
+\section{Conclusiones y mejoras}
+\begin{itemize}
+\item La atención resuelve el cuello de botella del Seq2Seq (+13 BLEU) y aprende la alineación entre idiomas sin
+supervisión. El Transformer, que se queda solo con la atención, es el mejor en las dos tareas.
+\item El preentrenamiento es el factor decisivo en comprensión de texto: +10 puntos sobre la misma arquitectura
+entrenada desde cero.
+\item Las métricas deben leerse contra líneas base adecuadas: en SNLI un 65\,\% puede no implicar ``razonar'', y BLEU
+subestima traducciones correctas.
+\item Mejoras: búsqueda en haz y penalización de repeticiones, entrenar con los 550\,k pares de SNLI y, en
+traducción, ajustar un modelo preentrenado (p.\,ej. MarianMT) igual que se hizo con BERT.
+\end{itemize}
+
+\end{document}

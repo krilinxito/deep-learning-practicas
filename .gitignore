@@ -1,0 +1,28 @@
+# entornos virtuales (se recrean con requirements.txt de cada práctica)
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# datasets descargados (cada notebook los vuelve a bajar si faltan)
+datos/
+
+# modelos entrenados (pesados; se regeneran al ejecutar el notebook)
+*.pt
+*.pth
+*.keras
+*.h5
+
+# pruebas rápidas
+prueba_rapida/
+
+# auxiliares de LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# estado local de Obsidian
+.obsidian/workspace*.json

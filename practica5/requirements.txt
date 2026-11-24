@@ -1,0 +1,11 @@
+# Entorno usado: Google Colab con GPU Tesla T4 (23/11/2026)
+tensorflow==2.21.0
+keras==3.13.2
+torch==2.14.1+cu130
+librosa
+soundfile
+kagglehub
+scikit-learn
+pandas
+numpy
+matplotlib

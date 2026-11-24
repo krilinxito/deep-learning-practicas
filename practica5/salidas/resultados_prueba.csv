@@ -1,0 +1,19 @@
+dataset,modelo,framework,parámetros,épocas,tiempo (s),métrica principal,valor,métrica secundaria,valor 2
+Jena,RNN,Keras,5441,25,74.1,RMSE °C,1.79,MAE °C,1.365
+Jena,RNN,PyTorch,5505,17,17.5,RMSE °C,1.71,MAE °C,1.316
+Jena,LSTM,Keras,21569,14,48.2,RMSE °C,1.728,MAE °C,1.34
+Jena,LSTM,PyTorch,21825,16,18.0,RMSE °C,1.641,MAE °C,1.259
+Jena,GRU,Keras,16385,14,45.9,RMSE °C,1.633,MAE °C,1.257
+Jena,GRU,PyTorch,16385,17,18.7,RMSE °C,1.605,MAE °C,1.229
+IMDB,RNN,Keras,1288321,8,37.0,accuracy,0.8311,F1,0.8273
+IMDB,RNN,PyTorch,1288385,10,5.5,accuracy,0.7961,F1,0.7979
+IMDB,LSTM,Keras,1313089,7,24.6,accuracy,0.8576,F1,0.8661
+IMDB,LSTM,PyTorch,1313345,10,7.8,accuracy,0.8563,F1,0.862
+IMDB,GRU,Keras,1305025,7,22.3,accuracy,0.857,F1,0.8614
+IMDB,GRU,PyTorch,1305025,10,8.5,accuracy,0.8562,F1,0.8608
+ICBHI,RNN,Keras,5700,15,16.8,F1 macro,0.2683,accuracy,0.4939
+ICBHI,RNN,PyTorch,5764,9,0.9,F1 macro,0.2907,accuracy,0.4475
+ICBHI,LSTM,Keras,22020,6,4.8,F1 macro,0.2441,accuracy,0.4442
+ICBHI,LSTM,PyTorch,22276,8,0.9,F1 macro,0.2868,accuracy,0.4508
+ICBHI,GRU,Keras,16772,11,8.6,F1 macro,0.2825,accuracy,0.4475
+ICBHI,GRU,PyTorch,16772,7,0.8,F1 macro,0.2387,accuracy,0.4707

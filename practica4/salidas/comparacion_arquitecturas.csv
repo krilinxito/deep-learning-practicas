@@ -1,0 +1,4 @@
+arquitectura,parámetros,tiempo (s),accuracy train,accuracy val (final),brecha,val_loss mínima,época de val_loss mínima,val_loss final
+DNN densa (Práctica 3),820874,35.9,0.4367,0.4146,0.0221,1.6867,15,1.6867
+CNN sin Dropout,356810,203.3,0.8735,0.7178,0.1557,0.7941,7,1.0208
+CNN propuesta (Dropout),356810,185.1,0.8011,0.7418,0.0593,0.7153,14,0.7194

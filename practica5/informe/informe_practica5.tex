@@ -1,0 +1,158 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 5 — Redes Neuronales Recurrentes (RNN, LSTM, GRU)}\\[2pt]
+\large Series de tiempo, texto y sonido con TensorFlow/Keras y PyTorch}
+\author{Maximiliano Gomez Mallo}
+\date{23 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook (Google Colab):} \url{https://colab.research.google.com/drive/1z0SGUSNYakh5N7o0MEdcRnEshJ1eOapT}
+\end{center}
+
+\section{Datasets y planteamiento}
+Se eligió un dataset de cada tipo y a cada uno se le aplicaron los tres tipos de red recurrente (RNN simple, LSTM y GRU),
+implementados en Keras y en PyTorch: $3 \times 3 \times 2 = 18$ modelos, entrenados en una GPU Tesla T4 (Colab).
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l X X l@{}}
+\toprule
+Tipo & Dataset & Tarea & Métrica \\
+\midrule
+Serie de tiempo & Weather Jena (2009–2016, 14 variables cada 10 min) & Temperatura a 6 h desde las 48 h previas & RMSE (°C) \\
+Texto & IMDB Reviews (50\,000 reseñas balanceadas) & Sentimiento positivo/negativo & Accuracy, F1 \\
+Sonido & ICBHI 2017 (920 grabaciones, 126 pacientes) & Ciclo respiratorio: normal / crepitación / sibilancia / ambas & F1 macro \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Jena es el benchmark clásico de pronóstico con LSTM; IMDB obliga a tokenizar y usar embeddings con secuencias largas;
+ICBHI es una tarea clínica real con clases desbalanceadas. Los tres se descargan de forma programática (ICBHI desde Kaggle).
+
+\section{Exploración y preprocesamiento}
+\begin{itemize}
+\item \textbf{Jena.} La EDA reveló faltantes codificados como $-9999$ en el viento, 327 fechas duplicadas, huecos en la serie y
+fuertes ciclos diario y anual. Se reemplazó $-9999$ por 0, el viento (velocidad + dirección) se convirtió en vector $(x, y)$,
+se remuestreó a 1 h (70\,129 filas; 88 huecos interpolados), se añadieron seno/coseno de la hora y del día del año (19
+variables), se dividió \emph{cronológicamente} 70/15/15, se estandarizó con estadísticas de entrenamiento y se cortaron
+ventanas de 48 h. Referencia de persistencia (``dentro de 6 h hará lo mismo''): RMSE $=3.99$ °C.
+\item \textbf{IMDB.} Longitud muy variable (mediana 174, máx. 2\,473 palabras) y HTML en el 59\,\% de las reseñas. Limpieza,
+tokenización por palabras, vocabulario de las 20\,000 más frecuentes \emph{de entrenamiento} (cubre el 97.2\,\% del texto;
+0 = relleno, 1 = desconocida), truncado y relleno a 250 tokens \emph{al inicio} (la red termina de leer en texto real) y
+capa \emph{Embedding} de 64 dimensiones en lugar de one-hot (vectores de 20\,000 posiciones).
+\item \textbf{ICBHI.} Clases desbalanceadas (52.8\,\% normal, 7.3\,\% ambas), 4 estetoscopios, 3 frecuencias de muestreo y los
+pacientes con EPOC aportan el 83\,\% de los ciclos y casi todas las anomalías. Se remuestreó a 4 kHz, se cortó cada ciclo,
+se fijó a 5 s (silencio al inicio) y se extrajeron 20 MFCC cada 32 ms (secuencias de $157 \times 20$), estandarizados por
+coeficiente. La división es \emph{por paciente} (evita que la red reconozca al paciente) y estratificada
+(\texttt{StratifiedGroupKFold}), con pesos de clase $\sqrt{\text{balanced}}$.
+\end{itemize}
+
+\section{Arquitectura y justificación}
+Todos los modelos comparten el esquema \texttt{[Embedding] $\rightarrow$ capa recurrente (64 unidades) $\rightarrow$ Dropout 0.3
+$\rightarrow$ Dense}, cambiando solo la celda, para que la comparación aísle el efecto del tipo de red. Se usa el
+\emph{último estado oculto} como resumen de la secuencia. Salida lineal (regresión), sigmoide (binaria) o softmax de 4
+clases. Adam (0.001), recorte del gradiente a norma 1 (las RNN pueden tener gradientes explosivos), lotes de 128 y
+\emph{early stopping} sobre la pérdida de validación (paciencia 5, restaurando los mejores pesos). 64 unidades bastan para
+el tamaño de los datos (5–22 mil parámetros recurrentes); el Dropout limita el sobreajuste, crítico en IMDB, donde el
+embedding aporta 1.28 M de parámetros.
+
+\section{Resultados}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{TensorFlow / Keras} & \multicolumn{3}{c}{PyTorch} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Dataset (métrica) & RNN & LSTM & GRU & RNN & LSTM & GRU \\
+\midrule
+Jena (RMSE °C $\downarrow$; persistencia 3.99) & 1.79 & 1.73 & 1.63 & 1.71 & 1.64 & \textbf{1.61} \\
+IMDB (accuracy $\uparrow$) & 0.831 & \textbf{0.858} & 0.857 & 0.796 & 0.856 & 0.856 \\
+ICBHI (F1 macro $\uparrow$; siempre ``normal'' 0.18) & 0.268 & 0.244 & 0.283 & \textbf{0.291} & 0.287 & 0.239 \\
+ICBHI (accuracy; siempre ``normal'' 0.564) & 0.494 & 0.444 & 0.448 & 0.448 & 0.451 & 0.471 \\
+\midrule
+Tiempo de entrenamiento Jena / IMDB / ICBHI (s) & \multicolumn{3}{c}{46–74 / 22–37 / 5–17} & \multicolumn{3}{c}{18 / 6–9 / 1} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados en el conjunto de prueba de los 18 modelos.}
+\end{table}
+
+\vspace{-0.3cm}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figuras/comparacion_modelos.png}
+\vspace{-0.6cm}
+\caption{Métrica principal en prueba por tipo de red y framework.}
+\end{figure}
+
+\section{Análisis de resultados}
+\textbf{Tipos de red.} En \emph{Jena} las tres redes reducen el error de la persistencia a menos de la mitad (3.99 $\rightarrow$
+1.61 °C); GRU es la mejor en ambos frameworks, pero con ventanas de 48 pasos la RNN simple queda cerca (0.1–0.2 °C). Los
+modelos siguen bien el ciclo diario pero suavizan los extremos (efecto de entrenar con MSE) y su error es máximo a media
+tarde (1.6 °C). En \emph{IMDB}, con 250 pasos, LSTM y GRU superan a la RNN simple por 2.5–6 puntos: es el efecto del
+\emph{gradiente desvaneciente}, que las compuertas mitigan; todas empeoran con reseñas largas (LSTM 0.875 $\rightarrow$
+0.821) y sobreajustan desde la época 2–3, por lo que el early stopping fue esencial. Varios errores ``muy seguros'' son
+reseñas claramente positivas etiquetadas como negativas (ruido de etiqueta). GRU iguala a LSTM con 25\,\% menos parámetros.
+
+\textbf{ICBHI: un resultado negativo honesto.} Ningún modelo generaliza a pacientes nuevos: F1 macro $\approx 0.27$, la
+sibilancia casi no se detecta, ``ambas'' nunca, y la accuracy queda por debajo de predecir siempre ``normal''. La pérdida de
+validación toca su mínimo en pocas épocas y sube, sin mejorar la de un modelo que solo conoce las proporciones de clase.
+Causas: solo 90 pacientes de entrenamiento con anomalías concentradas en EPOC (la red aprende al paciente/equipo, no el
+sonido), diferencias entre estetoscopios (acierto 0.39 con el AKGC417L frente a 0.72 con el Meditron) y proporciones de
+clase distintas entre pacientes de entrenamiento y prueba. En una primera ejecución, con pacientes repartidos al azar y
+pesos de clase ``balanced'' completos, los conjuntos quedaron muy desiguales y los modelos sobrepredecían las clases raras
+(accuracy 0.31–0.37); la división estratificada por paciente y los pesos suavizados subieron la accuracy a 0.44–0.49. Como ese
+ajuste se hizo tras ver la prueba, no se siguió afinando para no usar la prueba como validación. Cambiar de celda
+recurrente no ayuda cuando el límite está en los datos.
+
+\textbf{Comparación de frameworks.} Los resultados son equivalentes; la única diferencia notable (RNN simple en IMDB, 0.831
+frente a 0.796) se explica por la inicialización ortogonal de la matriz recurrente en Keras. Keras resume el modelo en un
+\texttt{Sequential} y trae early stopping, pesos de clase y recorte del gradiente como parámetros; PyTorch exige elegir
+\texttt{batch\_first=True}, tomar el último paso a mano y programar el bucle, pero en GPU fue 2.5–19 veces más rápido (datos
+residentes en GPU y cuDNN también para la RNN simple, que en Keras se ejecuta paso a paso). PyTorch usa dos vectores de
+sesgo por compuerta (LSTM: 21\,825 frente a 21\,569 parámetros). En GPU, Keras no fue totalmente determinista (IMDB varió
+$\approx 1$ punto entre ejecuciones con la misma semilla).
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figuras/jena_semana.png}
+\vspace{-0.3cm}
+\caption{Jena: primera semana de prueba (arriba; la persistencia es la curva real desplazada 6 h) y distribución del error
+de la GRU de Keras (abajo).}
+\end{figure}
+
+\section{Conclusiones y mejoras}
+\begin{itemize}
+\item Cada tipo de secuencia exige un preprocesamiento propio (ventanas y división cronológica; tokenización, padding y
+embeddings; MFCC y división por paciente), siempre sin que validación ni prueba influyan en lo aprendido.
+\item LSTM y GRU son preferibles a la RNN simple cuando la dependencia es larga; GRU ofrece la mejor relación
+calidad/parámetros.
+\item La validación (y una división correcta) es lo que separa una cifra creíble de una engañosa: en ICBHI, dividir por
+ciclo habría inflado el resultado.
+\item Mejoras: embeddings preentrenados o modelos bidireccionales/Transformers en IMDB; más contexto o predicción
+multi-horizonte en Jena; espectrogramas log-mel con CNN+RNN, normalización por grabación, aumento de audio y la división
+oficial del desafío en ICBHI.
+\end{itemize}
+
+\end{document}
