@@ -1,0 +1,216 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+% enlace al notebook (Google Colab / Drive): reemplazar al subirlo
+\newcommand{\enlacenotebook}{\textcolor{red}{[pegar aquí el enlace de Colab/Drive]}}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 7 — Explicabilidad de la IA en distintos dominios}\\[2pt]
+\large CIFAR-10, ECG5000, PubMed 20k RCT y Adult Census Income con PyTorch, XGBoost, SHAP y LIME}
+\author{Maximiliano Gomez Mallo}
+\date{24 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook:} \enlacenotebook
+\end{center}
+
+\section{Datasets y planteamiento}
+Se eligió un dataset de cada dominio del enunciado, con un caso crítico en mente, y en cada uno se entrenó el tipo de
+modelo pedido junto a líneas base más simples. Cada modelo principal se abrió con la herramienta de explicabilidad que
+le corresponde y, para comparar dominios, todas las explicaciones se sometieron a una misma \textbf{prueba de borrado}.
+
+\begin{table}[h]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l X X X@{}}
+\toprule
+Dominio & Dataset (caso crítico) & Modelos (base $\rightarrow$ principal) & Explicabilidad \\
+\midrule
+Visión & \textbf{CIFAR-10}: 60\,000 fotos, 10 clases (¿usa el fondo?) & MLP $\rightarrow$ CNN con BatchNorm & Grad-CAM,
+mapa de gradientes, tapar centro/borde \\
+Series & \textbf{ECG5000} (PhysioNet, BIDMC chf07): 5\,000 latidos de 140 muestras, 5 clases (latido anormal no
+detectado) & Reg.\ logística, Random Forest $\rightarrow$ BiLSTM + atención & Gradientes integrados, oclusión, pesos de
+atención \\
+Texto & \textbf{PubMed 20k RCT}: 240\,k frases de resúmenes de ensayos clínicos, 5 secciones (tomar una hipótesis por un
+resultado) & Solo posición, TF-IDF + reg.\ logística $\rightarrow$ BERT mini & Atención \texttt{[CLS]}, \emph{attention
+rollout}, LIME \\
+Tabular & \textbf{Adult}: 48\,842 personas, ¿ingreso $>$ 50K? (crédito; incluye sexo y raza) & Reg.\ logística, árbol
+prof.\ 4, Random Forest $\rightarrow$ XGBoost & SHAP, LIME, contrafactual, equidad por sexo \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{-0.3cm}
+Se descartaron MNIST (demasiado fácil para mostrar errores), ImageNet y ChestX-ray14 (inviables en una GPU de 6\,GB),
+y Titanic/Heart Disease (chicos y sin atributos sensibles). Todo se ejecutó en la GPU de una PC (GTX 1660 Super) en
+$\sim$20 min; cada modelo se guarda y se recarga si la ejecución se reinicia.
+
+\section{Exploración y preprocesamiento}
+\begin{itemize}
+\item \textbf{CIFAR-10.} Clases balanceadas. El color medio del borde de las fotos ya delata clases: más azul en avión y
+barco (cielo, agua), más verde en ciervo, rana y pájaro. Estandarización por canal (el 0 queda en ``gris medio'', el
+valor usado para borrar), paso a NCHW, división 45\,000/5\,000 y aumento de datos (volteo y recorte) para la CNN.
+\item \textbf{ECG5000.} Latidos ya normalizados; muy desbalanceado (Normal 58\,\%, R-on-T 35\,\%, SP 3.9\,\%, PVC
+1.9\,\%, UB 0.5\,\%). Se juntaron los conjuntos oficiales (que dejaban 500 latidos de entrenamiento) y se dividieron
+70/15/15 estratificado. Pesos de clase \emph{balanced} en los modelos clásicos y su raíz cuadrada en la BiLSTM, con
+\emph{early stopping} sobre la pérdida de validación sin ponderar: la ponderada, con 4 latidos UB de peso $\times$41,
+cortaba el entrenamiento en la época 17 (accuracy 0.885 frente a 0.941).
+\item \textbf{PubMed 20k RCT.} División oficial por resumen (sin fuga). METHODS y RESULTS suman el 65\,\%; OBJECTIVE el
+7.7\,\%. La posición delata la sección: un árbol que solo ve la posición de la frase logra 69.4\,\% sin leerla (línea
+base; los modelos de texto no la ven). TF-IDF de uni y bigramas (190\,k) y WordPiece de BERT con 128 piezas (0.49\,\%
+truncadas; con 64 se truncaba el 8\,\%), máscara de atención y piezas agrupadas en palabras para comparar métodos.
+\item \textbf{Adult.} 24\,\% con $>$50K: el 30.6\,\% de los hombres y el 10.9\,\% de las mujeres. Se quitaron
+\texttt{fnlwgt} (peso muestral) y \texttt{educacion} (duplica los años). Faltantes $\rightarrow$ ``Desconocido'' y
+one-hot (91 columnas), ajustado solo con entrenamiento. Hallazgo clave: \texttt{relacion}
+codifica el sexo (\emph{Husband}: 13\,192 hombres y 1 mujer), una variable \emph{proxy}.
+\end{itemize}
+
+\section{Arquitecturas y justificación}
+\textbf{CNN} (289\,k parámetros): tres bloques de dos convoluciones $3\times3$ con BatchNorm (32, 64, 128 filtros) y
+\emph{global average pooling}. Se eligió así porque el último bloque entrega 128 mapas de $8\times8$ que conservan la
+posición, que es lo que necesita Grad-CAM ($\mathrm{ReLU}(\sum_k \alpha_k A^k)$, con $\alpha_k$ el gradiente medio del
+logit respecto del mapa $A^k$). Con GAP, Grad-CAM coincide con CAM. \textbf{BiLSTM + atención} (142\,k): una LSTM
+bidireccional de 2 capas recorre el latido y una atención aditiva da un peso $\alpha_t$ a cada instante
+($\sum_t \alpha_t h_t$): esos pesos son el módulo de visualización incorporado. \textbf{BERT mini}
+(\texttt{google/bert\_uncased\_L-4\_H-256\_A-4}, 11\,M) con \emph{fine-tuning} de 2 épocas (AdamW 1e-4,
+calentamiento), cargado con atención \emph{eager} para obtener las 16 matrices de atención; se prefirió a un BERT
+biomédico (110\,M) por tiempo y para comparar con la P6. \textbf{XGBoost}: hasta 2\,000 árboles de profundidad 5 (tasa
+0.05, 80\,\% de filas y columnas) con \emph{early stopping} (429 árboles); es el estándar en datos tabulares y SHAP lo
+explica de forma exacta (TreeSHAP). Grad-CAM y gradientes integrados se programaron a mano con
+\texttt{torch.autograd.grad}.
+
+\section{Resultados}
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}ll ccc r@{}}
+\toprule
+Dominio & Modelo & Accuracy & F1 macro & ROC-AUC & Tiempo GPU \\
+\midrule
+\multirow{2}{*}{CIFAR-10} & MLP & 0.534 & 0.534 & 0.894 & 0.4 min \\
+& CNN & \textbf{0.855} & \textbf{0.855} & \textbf{0.988} & 3.4 min \\
+\midrule
+\multirow{3}{*}{ECG5000} & Regresión logística & 0.899 & 0.552 & 0.812 & s \\
+& Random Forest & \textbf{0.951} & 0.613 & 0.969 & s \\
+& BiLSTM + atención & 0.941 & \textbf{0.648} & \textbf{0.974} & 0.5 min \\
+\midrule
+\multirow{3}{*}{PubMed RCT} & Solo posición (árbol) & 0.694 & 0.626 & — & s \\
+& TF-IDF + reg.\ logística & 0.823 & 0.760 & 0.959 & 0.9 min \\
+& BERT mini & \textbf{0.855} & \textbf{0.797} & \textbf{0.972} & 9.2 min \\
+\midrule
+\multirow{4}{*}{Adult} & Regresión logística & 0.852 & 0.782 & 0.905 & s \\
+& Árbol de decisión (prof.\ 4) & 0.845 & 0.756 & 0.871 & s \\
+& Random Forest & 0.866 & 0.796 & 0.916 & s \\
+& XGBoost & \textbf{0.874} & \textbf{0.815} & \textbf{0.928} & s \\
+\bottomrule
+\end{tabular}
+\caption{Resultados en prueba (CIFAR-10: 10\,000 fotos; ECG5000: 750 latidos; PubMed: 30\,135 frases; Adult: 16\,281
+personas).}
+\end{table}
+
+\vspace{-0.5cm}
+El \emph{deep learning} domina en imágenes (+32 puntos de la CNN sobre el MLP con 6 veces menos parámetros) y en texto
+(BERT +3.2 puntos de accuracy y +3.7 de F1 sobre TF-IDF). En ECG, con 5\,000 secuencias cortas, el Random Forest empata
+con la BiLSTM; esta es mejor en clases raras (F1 macro, AUC) y en el caso crítico: da por normal 1 de 312 latidos
+anormales (sensibilidad 0.997), contra 5 del bosque. Aun así PVC, SP y UB quedan con F1 0.29--0.52 (hay 3 UB en
+prueba). En Adult, XGBoost gana por poco y un árbol de 4 niveles, legible como reglas, queda a 3 puntos.
+
+\section{Análisis de explicabilidad}
+\textbf{Visión.} Grad-CAM cae sobre el objeto en los aciertos (cara del gato, cornamenta del ciervo); el mapa de
+gradientes es ruidoso. En los errores con más confianza aparece \emph{ruido de etiquetado} (una rana etiquetada
+``gato'', que la red llama rana) y razones visibles (un gato delante de un monitor $\rightarrow$ ``camión'', con el
+mapa sobre el monitor). Al \textbf{tapar el centro} de la foto, rana (0.876$\rightarrow$0.114) y auto
+(0.940$\rightarrow$0.181) se derrumban, pero pájaro (0.808$\rightarrow$0.727), camión (0.906$\rightarrow$0.823), barco
+y avión se siguen reconociendo: la red usa el \textbf{contexto} (cielo, agua, calle) como atajo.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\textwidth]{figuras/gradcam_errores.png}
+\vspace{-0.3cm}
+\caption{CNN: errores con más confianza; Grad-CAM de la clase predicha (centro) y de la real (abajo).}
+\end{figure}
+
+\textbf{Series.} Los gradientes integrados (con la línea plana como referencia; la completitud se verificó: con 2\,000
+pasos la suma de atribuciones coincide con la diferencia de puntajes) muestran que el modelo reconoce el latido normal
+por la caída inicial del QRS (muestras 3--10) y R-on-T por la caída final (120--140), donde la atención media de R-on-T
+tiene su pico. Es la diferencia morfológica de la exploración: un cardiólogo puede validar la decisión. El único falso
+normal es un PVC de forma casi normal cuya atribución hacia PVC apunta a un pico tardío.
+
+\textbf{Texto.} Los coeficientes de TF-IDF ya son legibles (RESULTS: \emph{ci, significantly, vs}; OBJECTIVE:
+\emph{compare, whether}). En BERT, atención, \emph{rollout} y LIME coinciden en esas marcas (\emph{aimed, assess;
+decreased significantly}). El error más común es OBJECTIVE$\rightarrow$BACKGROUND (852 de 2\,333; comparten posición).
+En los dos errores con más confianza, todos los métodos señalan ``\emph{p = @}'' o ``\emph{@ \% vs @ \%}'': BERT dice
+RESULTS con evidencia razonable y la etiqueta es discutible.
+
+\textbf{Tabular y sesgo.} Por |SHAP| medio pesan estado civil (1.01), edad (0.75), educación y ganancia de capital
+(0.49), con efectos no lineales (la edad suma hasta los $\sim$50 años). Una mujer con 15 años de educación que gana
+$>$50K recibe 0.342: la cascada SHAP muestra $+1.76$ por educación y $-0.45$ por ser mujer, y \textbf{cambiando solo el
+sexo} sube a 0.607. Por grupo, el modelo selecciona al 26.0\,\% de los hombres y al 8.3\,\% de las mujeres (tasas reales
+30.0 y 10.9\,\%) y su TPR es 0.668 frente a 0.600 (sin igualdad de oportunidades). Un XGBoost sin sexo ni raza tiene el
+mismo AUC (0.9275) y las mismas brechas: SHAP muestra que el efecto pasa al estado civil (brecha 0.88$\rightarrow$1.00
+log-odds). La importancia por permutación del sexo es casi nula (0.0008) justamente por ese proxy. LIME, con columnas
+one-hot perturbadas por separado, dio explicaciones poco útiles (``\emph{pais\_France = 0}'').
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figuras/fidelidad_explicaciones.png}
+\vspace{-0.6cm}
+\caption{Prueba de borrado: caída de la probabilidad de la clase predicha al borrar lo más importante según cada método,
+al azar y lo menos importante (CIFAR y ECG: 20\,\%; texto: 3 palabras; Adult: 3 atributos).}
+\end{figure}
+
+\textbf{Fidelidad.} En los cuatro dominios borrar lo que marca la explicación baja la confianza mucho más que borrar al
+azar. Los métodos que interrogan al modelo son los más fieles: oclusión (0.665 al borrar el 10\,\% del latido) y
+gradientes integrados (0.591) frente a la atención (0.357); LIME (0.343) frente a la atención de \texttt{[CLS]} (0.156)
+y \emph{rollout} (0.157) en texto; SHAP (0.335) frente a LIME (0.151) en tabular. La atención es una buena pista pero
+no ordena bien la importancia (en ECG, borrar el 20\,\% menos atendido baja más que el azar). La prueba también tiene
+trampas: borrando píxeles sueltos, el azar ``ganaba'' a Grad-CAM (0.47 frente a 0.31) porque la imagen quedaba fuera
+de distribución; por parches de $4\times4$ Grad-CAM gana con claridad (0.287 frente a 0.122 con el 10\,\%).
+
+\textbf{Decisiones críticas.} En el monitor cardíaco, la explicación por instante indica qué parte del latido disparó
+la alarma y permite priorizar la revisión de los casos dudosos. En el crédito, la cascada SHAP da una justificación por
+persona (lo que exige un regulador) y el contrafactual demuestra que el modelo, tal cual, discriminaría: habría que
+mitigar el sesgo (umbrales o pesos por grupo, revisar los \emph{proxies}) y mantener revisión humana.
+
+\section{Comparación de frameworks}
+Desde la P6 se usa solo PyTorch; la comparación con Keras se apoya en la P5, que implementó los mismos modelos en los
+dos con resultados equivalentes. Para explicabilidad PyTorch resultó cómodo: \texttt{torch.autograd.grad} da el
+gradiente respecto de cualquier tensor intermedio (mapas de Grad-CAM, puntos del camino de los gradientes integrados)
+y basta que el modelo devuelva lo que se quiere explicar (\texttt{mapas\_y\_logits}, \texttt{logits\_y\_atencion}). En
+Keras lo mismo requiere \texttt{tf.GradientTape} y un modelo auxiliar que exponga la capa intermedia. Hugging Face
+entrega las atenciones de BERT con un argumento; SHAP y LIME son agnósticos (solo piden una función de
+probabilidades), y XGBoost/scikit-learn cubren los modelos clásicos. Dos detalles prácticos: \texttt{torch 2.15} solo
+existe con CUDA 13.2 (que mantiene la arquitectura de la GTX 1660), y la LSTM de cuDNN no admite \texttt{backward} en
+modo evaluación, por lo que se desactiva cuDNN para los gradientes integrados.
+
+\section{Conclusiones}
+\begin{itemize}
+\item El \emph{deep learning} gana con datos no estructurados; con tablas o series cortas, modelos clásicos y hasta uno
+interpretable por sí mismo quedan cerca.
+\item La explicabilidad detectó lo que las métricas no muestran: atajos de contexto en CIFAR-10, etiquetas erróneas en
+CIFAR-10 y PubMed, y un sesgo por sexo en Adult que no desaparece al quitar la columna.
+\item No todas las explicaciones son igual de fieles: hay que medirlas. Los pesos de atención son plausibles pero menos
+fieles que oclusión, gradientes integrados, LIME (texto) o SHAP (tabular).
+\item Mejoras: un BERT biomédico con la posición de la frase como entrada, más datos o aumento para las clases raras de
+ECG y mitigación de sesgo (p.\,ej.\ \texttt{fairlearn}) en Adult.
+\end{itemize}
+
+\end{document}

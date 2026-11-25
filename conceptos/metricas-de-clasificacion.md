@@ -3,7 +3,7 @@ titulo: Métricas de clasificación
 aliases: [Accuracy, Exactitud, Precisión, Precision, Recall, Sensibilidad, F1, F1-score, classification_report, macro avg, weighted avg, f1_score]
 tags: [fundamentos, evaluacion]
 categoria: fundamentos
-practicas: [practica2, practica3, practica4, practica5, practica6]
+practicas: [practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Métricas de clasificación
@@ -58,3 +58,4 @@ promedio esconde que una clase es mucho peor que las demás.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — precisión, recall y F1 por clase; F1 macro vs weighted en SVHN desbalanceado.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — accuracy y F1 en IMDB; F1 macro en ICBHI (accuracy engañosa por el desbalance).
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — accuracy y F1 macro en SNLI, comparadas con la línea base solo-hipótesis.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — accuracy, F1 macro y [[roc-auc]] en los cuatro dominios; sensibilidad/especificidad de latido anormal.

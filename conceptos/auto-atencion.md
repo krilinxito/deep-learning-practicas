@@ -3,7 +3,7 @@ titulo: Auto-atención y atención multi-cabeza
 aliases: [Auto-atención, Self-attention, Atención multi-cabeza, Multi-head attention, MultiheadAttention, Q K V, Consulta clave valor, Producto punto escalado]
 tags: [deep-learning, arquitecturas, secuencias]
 categoria: deep-learning
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # Auto-atención y atención multi-cabeza
@@ -36,3 +36,4 @@ Práctica 6: `nn.MultiheadAttention(256, 4, batch_first=True)` en los bloques de
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — bloques de encoder y decoder del Transformer (4 cabezas, d = 256).
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — las 16 cabezas (4 capas × 4) de BERT mini dibujadas para una frase.

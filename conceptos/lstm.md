@@ -3,7 +3,7 @@ titulo: LSTM (Long Short-Term Memory)
 aliases: [LSTM, Long Short-Term Memory, layers.LSTM, nn.LSTM, Celda de memoria, Compuerta de olvido]
 tags: [deep-learning, arquitecturas, secuencias]
 categoria: deep-learning
-practicas: [practica5, practica6]
+practicas: [practica5, practica6, practica7]
 ---
 
 # LSTM
@@ -51,3 +51,4 @@ quedó segunda, detrás de la [[gru]].
 ## Aparece en
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — LSTM de 64 unidades en Jena, IMDB e ICBHI.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — BiLSTM en SNLI → [[rnn-bidireccional]].
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — BiLSTM de 2 capas con atención sobre los latidos de ECG5000, explicada con [[gradientes-integrados]].

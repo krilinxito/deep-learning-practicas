@@ -3,7 +3,7 @@ titulo: División entrenamiento / prueba
 aliases: [Train test split, Conjunto de entrenamiento, Conjunto de prueba, Estratificación, train_test_split]
 tags: [fundamentos, evaluacion]
 categoria: fundamentos
-practicas: [practica1, practica2, practica3, practica4, practica5]
+practicas: [practica1, practica2, practica3, practica4, practica5, practica7]
 ---
 
 # División entrenamiento / prueba
@@ -38,3 +38,4 @@ Práctica 1: 800 filas → 640 entrenamiento + 160 prueba, ambos con 8.12 % de l
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — 50 000 entrenamiento / 10 000 validación (estratificado) + 10 000 de prueba que ya venían separadas.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — validación del 10 % estratificada (CIFAR-10 45 000 / 5 000; SVHN 65 931 / 7 326).
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — división cronológica en Jena, estratificada en IMDB y por paciente en ICBHI.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — divisiones estratificadas en CIFAR-10, ECG5000 (70/15/15) y Adult.

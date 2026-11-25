@@ -3,7 +3,7 @@ titulo: Fuga de información (data leakage)
 aliases: [Data leakage, Leakage, Fuga de datos]
 tags: [fundamentos, evaluacion, preprocesamiento]
 categoria: fundamentos
-practicas: [practica1, practica2, practica3, practica4, practica5, practica6]
+practicas: [practica1, practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Fuga de información (data leakage)
@@ -40,3 +40,4 @@ entrenamiento: **0 coincidencias**, la prueba es limpia.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — búsqueda de imágenes de prueba repetidas en entrenamiento: 0 en CIFAR-10 y SVHN.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — vocabulario y normalización solo con entrenamiento; división cronológica (Jena) y por paciente (ICBHI).
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — split de Tatoeba **por frase inglesa** para que las traducciones de una misma frase no queden en train y prueba.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — PubMed RCT se divide **por resumen** (división oficial) para que frases de un mismo resumen no queden repartidas.

@@ -3,7 +3,7 @@ titulo: Clasificación
 aliases: [Classification, Clasificación binaria, Clasificación multiclase, Softmax multiclase]
 tags: [fundamentos, machine-learning]
 categoria: fundamentos
-practicas: [practica1, practica2, practica3, practica4, practica5]
+practicas: [practica1, practica2, practica3, practica4, practica5, practica7]
 ---
 
 # Clasificación
@@ -42,3 +42,4 @@ predicción es la clase con mayor probabilidad (`argmax`). Con clases balanceada
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — clasificación **multiclase** (10 prendas) con salida softmax.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — dos problemas multiclase de 10 clases: objetos (CIFAR-10) y dígitos (SVHN).
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — binaria de sentimiento (IMDB) y multiclase de sonidos respiratorios (ICBHI).
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — cuatro dominios: 10 clases (CIFAR-10), 5 (ECG5000, PubMed RCT) y binaria (Adult).

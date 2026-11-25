@@ -3,7 +3,7 @@ titulo: Aumento de datos (data augmentation)
 aliases: [Data augmentation, Aumento de datos, Augmentation, RandomFlip, RandomCrop]
 tags: [deep-learning, regularizacion, imagenes]
 categoria: deep-learning
-practicas: [practica4, practica5]
+practicas: [practica4, practica5, practica7]
 ---
 
 # Aumento de datos
@@ -37,3 +37,4 @@ solo valen desplazamientos o cambios de brillo pequeños.
 ## Aparece en
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — propuesto como mejora en las conclusiones.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — propuesto para ICBHI (aumento de audio).
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — volteo horizontal + recorte aleatorio con relleno reflejado para la CNN de CIFAR-10.

@@ -3,7 +3,7 @@ titulo: RNN bidireccional (BiLSTM)
 aliases: [RNN bidireccional, BiLSTM, BiGRU, Bidirectional, bidirectional=True]
 tags: [deep-learning, arquitecturas, secuencias]
 categoria: deep-learning
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # RNN bidireccional (BiLSTM)
@@ -33,3 +33,4 @@ Práctica 6: BiLSTM de 256 en SNLI (3.6 M parámetros) → 65.7 %, apenas sobre 
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — modelo RNN de referencia en SNLI.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — BiLSTM con atención en ECG5000.

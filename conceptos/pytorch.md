@@ -3,7 +3,7 @@ titulo: PyTorch
 aliases: [torch, nn.Module, forward, DataLoader, TensorDataset, Tensor, backward, zero_grad, model.train, model.eval, no_grad]
 tags: [herramientas, deep-learning]
 categoria: herramientas
-practicas: [practica3, practica4, practica5, practica6]
+practicas: [practica3, practica4, practica5, practica6, practica7]
 ---
 
 # PyTorch
@@ -73,3 +73,4 @@ for imagenes, etiquetas in cargador:
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — `nn.Conv2d`, `nn.MaxPool2d` en `nn.Module`; datos en formato NCHW; ≈ 3 veces más lento que Keras en CPU.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — `nn.RNN`, `nn.LSTM`, `nn.GRU` con `batch_first=True`; 2.5–19 veces más rápido que Keras en GPU.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — única librería de la práctica (CPU): `nn.MultiheadAttention`, `pack_padded_sequence`, Hugging Face.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — CNN, BiLSTM y BERT; Grad-CAM y gradientes integrados programados a mano con `torch.autograd.grad`. Primera práctica en GPU (GTX 1660 Super).

@@ -3,7 +3,7 @@ titulo: Early stopping (parada temprana)
 aliases: [Early stopping, Parada temprana, EarlyStopping, restore_best_weights, patience, n_iter_no_change]
 tags: [deep-learning, regularizacion, entrenamiento]
 categoria: deep-learning
-practicas: [practica2, practica3, practica4, practica5, practica6]
+practicas: [practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Early stopping (parada temprana)
@@ -48,3 +48,4 @@ mejorar.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — propuesto como mejora para entrenar CIFAR-10 más épocas.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — paciencia 5 restaurando los mejores pesos en Keras (callback) y PyTorch (manual); clave en IMDB, que sobreajusta desde la época 2–3.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — paciencia 2 sobre `val_loss` en los 5 modelos entrenados desde cero.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — CNN/MLP/BiLSTM por `val_loss`, y XGBoost con `early_stopping_rounds=50`.

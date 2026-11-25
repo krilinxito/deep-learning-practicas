@@ -3,7 +3,7 @@ titulo: Valores faltantes e imputación
 aliases: [Missing values, NaN, Imputación, SimpleImputer, Datos faltantes, MCAR, MAR, MNAR]
 tags: [preprocesamiento, limpieza]
 categoria: preprocesamiento
-practicas: [practica1, practica2, practica5]
+practicas: [practica1, practica2, practica5, practica7]
 ---
 
 # Valores faltantes e imputación
@@ -45,3 +45,4 @@ la constante `"None"` = “sin segundo tipo”, que es la verdad.
 - [[practica1/GUIA_DUMMIES|Práctica 1]]
 - [[practica2/GUIA_DUMMIES|Práctica 2]] — `SimpleImputer` dentro del pipeline para `Type2`.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — Jena: −9999 en el viento (faltantes codificados) y 88 horas sin medición interpoladas.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — Adult: `?` en clase de trabajo, ocupación y país → categoría “Desconocido”.

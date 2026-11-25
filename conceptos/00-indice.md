@@ -24,9 +24,13 @@ categoria: meta
 - [[pesos-de-clase|Pesos de clase]]
 - [[grid-search|Búsqueda de hiperparámetros (GridSearchCV)]]
 - [[metricas-de-clasificacion|Métricas de clasificación]]
+- [[roc-auc|Curva ROC y ROC-AUC]]
 - [[matriz-de-confusion|Matriz de confusión]]
 - [[metricas-de-regresion|Métricas de regresión (RMSE, MAE)]]
 - [[bleu|BLEU y chrF (traducción)]]
+- [[arbol-de-decision|Árbol de decisión]]
+- [[random-forest|Random Forest]]
+- [[xgboost|XGBoost (gradient boosting)]]
 
 ## Estadística
 - [[media|Media]]
@@ -53,6 +57,7 @@ categoria: meta
 - [[mfcc|Audio como datos y MFCC]]
 - [[tokenizacion-subword|Tokenización subword (BPE, WordPiece)]]
 - [[column-transformer|ColumnTransformer]]
+- [[tf-idf|TF-IDF]]
 
 ## Deep Learning
 - [[red-neuronal|Red neuronal]]
@@ -73,6 +78,7 @@ categoria: meta
 - [[max-pooling|Max pooling]]
 - [[padding-y-stride|Padding y stride]]
 - [[aumento-de-datos|Aumento de datos (data augmentation)]]
+- [[batch-normalization|Batch Normalization (y global average pooling)]]
 - [[transfer-learning|Transfer learning]]
 - [[red-neuronal-recurrente|Red neuronal recurrente (RNN)]]
 - [[lstm|LSTM]]
@@ -92,6 +98,15 @@ categoria: meta
 - [[fine-tuning|Fine-tuning de modelos preentrenados]]
 - [[inferencia-textual|Inferencia textual (NLI) y sesgo de anotación]]
 
+## Explicabilidad
+- [[explicabilidad|Explicabilidad de la IA (XAI) y prueba de borrado]]
+- [[grad-cam|Grad-CAM y mapas de gradientes]]
+- [[gradientes-integrados|Gradientes integrados y oclusión]]
+- [[attention-rollout|Attention rollout (y atención como explicación)]]
+- [[lime|LIME]]
+- [[shap|SHAP (valores de Shapley)]]
+- [[sesgo-y-equidad|Sesgo y equidad en modelos]]
+
 ## Herramientas
 - [[weka|Weka]]
 - [[tensorflow-keras|TensorFlow y Keras]]
@@ -105,3 +120,4 @@ categoria: meta
 - [[practica4/GUIA_DUMMIES|Práctica 4 — CNN con TensorFlow y PyTorch (CIFAR-10 y SVHN)]]
 - [[practica5/GUIA_DUMMIES|Práctica 5 — RNN, LSTM y GRU (Jena, IMDB, ICBHI)]]
 - [[practica6/GUIA_DUMMIES|Práctica 6 — Seq2Seq y Transformers (Tatoeba en→es, SNLI)]]
+- [[practica7/GUIA_DUMMIES|Práctica 7 — Explicabilidad en visión, series, texto y tabular (CIFAR-10, ECG5000, PubMed RCT, Adult)]]

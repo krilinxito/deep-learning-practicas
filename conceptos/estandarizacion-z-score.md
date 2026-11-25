@@ -3,7 +3,7 @@ titulo: Estandarización (Z-score)
 aliases: [Z-score, Estandarización, StandardScaler, Standardize, Puntuación z]
 tags: [preprocesamiento, escalado, estadistica]
 categoria: preprocesamiento
-practicas: [practica1, practica2, practica5]
+practicas: [practica1, practica2, practica5, practica7]
 ---
 
 # Estandarización (Z-score)
@@ -49,3 +49,4 @@ Práctica 1: HP con μ = 69.26 y σ = 25.52. Blissey (HP 255) → z = (255 − 6
 - [[practica1/GUIA_DUMMIES|Práctica 1]]
 - [[practica2/GUIA_DUMMIES|Práctica 2]] — sin escalar, el F1 de la red cae de 0.70 a 0.44.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — variables de Jena y coeficientes MFCC estandarizados con estadísticas de entrenamiento.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — por canal en CIFAR-10 (el 0 queda en “gris medio”, el valor de borrado); numéricas de Adult para la regresión logística.

@@ -3,7 +3,7 @@ titulo: Curvas de aprendizaje (pérdida y exactitud por época)
 aliases: [Curva de pérdida, Curva de exactitud, Learning curves, Training curves, history, loss vs val_loss]
 tags: [deep-learning, evaluacion]
 categoria: deep-learning
-practicas: [practica2, practica3, practica4, practica5, practica6]
+practicas: [practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Curvas de aprendizaje
@@ -50,3 +50,4 @@ Práctica 3, red 256-128 + Dropout: pérdida de entrenamiento 0.65 → 0.26; val
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — CIFAR-10 sin converger a las 15 épocas; SVHN aplanado desde la época 9; CNN sin Dropout con val_loss subiendo desde la época 7.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — Jena sin sobreajuste; IMDB y ICBHI con la pérdida de validación subiendo tras pocas épocas.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — curvas de los 3 traductores y los 3 clasificadores de SNLI.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — MLP/CNN en CIFAR-10, BiLSTM en ECG5000 y BERT mini en PubMed.

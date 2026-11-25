@@ -3,7 +3,7 @@ titulo: Optimizador Adam
 aliases: [Adam, solver adam, Optimizador, learning_rate_init, Tasa de aprendizaje, torch.optim.Adam, keras.optimizers.Adam]
 tags: [deep-learning, entrenamiento]
 categoria: deep-learning
-practicas: [practica2, practica3, practica4, practica5, practica6]
+practicas: [practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Optimizador Adam
@@ -40,3 +40,4 @@ Aun con Adam, sin escalar las entradas la pérdida se estancó en ~0.1 (con esca
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — Adam con tasa 0.001 en ambos frameworks.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — Adam 0.001 con recorte del gradiente a norma 1.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — Adam (0.001 / 0.0005) desde cero y AdamW con calentamiento en el *fine-tuning*.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — Adam 0.001 / 0.002 en CNN y BiLSTM; AdamW 1e-4 con calentamiento en BERT.

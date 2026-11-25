@@ -3,7 +3,7 @@ titulo: Tokenización subword (BPE y WordPiece)
 aliases: [Tokenización subword, Subword, BPE, Byte Pair Encoding, WordPiece, SentencePiece, Metaspace, Piezas, ##]
 tags: [preprocesamiento, texto]
 categoria: preprocesamiento
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # Tokenización subword (BPE y WordPiece)
@@ -41,3 +41,4 @@ Práctica 6: BPE de 8 000 por idioma en Tatoeba (*“entendieron”* → `▁ent
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — BPE con la librería `tokenizers` para traducción y WordPiece para SNLI.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — WordPiece de BERT en PubMed; las piezas `##` se juntan en palabras para comparar atención y [[lime]].

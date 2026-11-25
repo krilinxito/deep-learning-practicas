@@ -3,7 +3,7 @@ titulo: Conjunto de validación (hold-out)
 aliases: [Validación, Validation set, Hold-out, validation_data, validation_split, Entrenamiento / validación / prueba]
 tags: [fundamentos, evaluacion]
 categoria: fundamentos
-practicas: [practica3, practica4, practica5, practica6]
+practicas: [practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Conjunto de validación (hold-out)
@@ -56,3 +56,4 @@ decidir, quedó algo optimista).
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — hold-out en dos datasets; la prueba confirmó la validación con diferencias ≤ 0.5 puntos.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — validación para early stopping en los 18 modelos; en ICBHI su distribución distinta confundió la primera ejecución.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — validación de SNLI (oficial) y 10 % de las frases inglesas en Tatoeba.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — CIFAR-10 (5 000), ECG5000 (15 %), PubMed (dev oficial) y Adult (15 %, para el early stopping de XGBoost).

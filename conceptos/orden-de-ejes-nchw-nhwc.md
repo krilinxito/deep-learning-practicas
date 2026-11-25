@@ -3,7 +3,7 @@ titulo: Orden de ejes NHWC / NCHW
 aliases: [NHWC, NCHW, channels_last, channels_first, Canales, transpose]
 tags: [deep-learning, imagenes, herramientas]
 categoria: herramientas
-practicas: [practica4]
+practicas: [practica4, practica7]
 ---
 
 # Orden de ejes: NHWC vs NCHW
@@ -43,3 +43,4 @@ CIFAR-10 y dárselo a Keras; para PyTorch se hace la copia NCHW `(N, 3, 32, 32)`
 
 ## Aparece en
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — mismos datos en NHWC para Keras y NCHW para PyTorch.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — CIFAR-10 de NHWC a NCHW para la CNN de PyTorch.

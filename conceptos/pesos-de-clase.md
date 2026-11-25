@@ -3,7 +3,7 @@ titulo: Pesos de clase
 aliases: [Pesos de clase, Class weights, class_weight, balanced, Pérdida ponderada, CrossEntropyLoss weight]
 tags: [fundamentos, entrenamiento, desbalance]
 categoria: fundamentos
-practicas: [practica5]
+practicas: [practica5, practica7]
 ---
 
 # Pesos de clase
@@ -44,3 +44,4 @@ Práctica 5 (ICBHI): con pesos “balanced” completos (Normal 0.44, Ambas 3.24
 
 ## Aparece en
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — pesos suavizados en la clasificación de sonidos respiratorios.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — pesos “balanced” en ECG5000 (UB = 0.5 % de los latidos) para la regresión, el Random Forest y la BiLSTM.

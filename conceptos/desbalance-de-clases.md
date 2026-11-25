@@ -3,7 +3,7 @@ titulo: Desbalance de clases
 aliases: [Class imbalance, Clases desbalanceadas, Dataset desbalanceado]
 tags: [fundamentos, preprocesamiento]
 categoria: fundamentos
-practicas: [practica1, practica2, practica3, practica4, practica5]
+practicas: [practica1, practica2, practica3, practica4, practica5, practica7]
 ---
 
 # Desbalance de clases
@@ -43,3 +43,4 @@ coinciden.
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — contraejemplo: dataset **perfectamente balanceado** (10 % por clase).
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — SVHN: el dígito 1 es el 18.9 % y el 9 el 6.4 % (≈ 3 : 1); F1 macro 0.910 vs weighted 0.918 y errores sesgados hacia el 1.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — ICBHI: Normal 52.8 %, Ambas 7.3 %; pesos de clase suavizados y F1 macro.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — ECG5000: 58 % normales y 0.5 % UB; Adult: 24 % con > 50K.

@@ -3,7 +3,7 @@ titulo: Mapa de características (feature map)
 aliases: [Feature map, Mapa de activación, Activation map, Mapa de características, Campo receptivo]
 tags: [deep-learning, imagenes, cnn]
 categoria: deep-learning
-practicas: [practica4]
+practicas: [practica4, practica7]
 ---
 
 # Mapa de características
@@ -40,3 +40,4 @@ zonas de un color.
 
 ## Aparece en
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — mapas del kernel manual y de la primera capa entrenada.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — los 128 mapas de 8×8 del último bloque son la materia prima de [[grad-cam]].

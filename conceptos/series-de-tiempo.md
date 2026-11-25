@@ -3,7 +3,7 @@ titulo: Series de tiempo y ventanas
 aliases: [Serie de tiempo, Time series, Ventana deslizante, Sliding window, Horizonte, Persistencia, Forecasting, Pronóstico, Remuestreo, resample]
 tags: [preprocesamiento, secuencias]
 categoria: preprocesamiento
-practicas: [practica5]
+practicas: [practica5, practica7]
 ---
 
 # Series de tiempo y ventanas
@@ -44,3 +44,4 @@ para predecir la temperatura a 6 h. Entrenamiento 2009–ago 2014 (49 037 ventan
 
 ## Aparece en
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — Weather Jena: remuestreo horario, ventanas de 48 h, horizonte 6 h.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — clasificación de latidos de ECG (140 muestras por latido).

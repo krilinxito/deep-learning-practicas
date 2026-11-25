@@ -1,6 +1,6 @@
 # Entorno de la práctica 7 (Python 3.12)
-# PyTorch con GPU (GTX 1660 Super):
-#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+# PyTorch con GPU (GTX 1660 Super). torch 2.15 solo está para CUDA 13.2 (cu126/cu128 llegan a la 2.14):
+#   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cu132
 # Sin GPU (CPU):
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 torch==2.15.0
