@@ -1,0 +1,169 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.45cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{1.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{4pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{0pt}
+
+% Reemplazar por URL de Colab si se sube a Drive
+\newcommand{\enlacenotebook}{\texttt{practica7\_explicabilidad.ipynb}}
+
+\title{\vspace{-1.4cm}\textbf{Práctica 7 --- Explicabilidad de la IA en distintos dominios}\\[2pt]
+\large CIFAR-10, ECG5000, PubMed 20k RCT y Adult Census Income con PyTorch, scikit-learn, XGBoost, SHAP y LIME}
+\author{Maximiliano Gomez Mallo}
+\date{24 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.75cm}
+
+\begin{center}
+\small\textbf{Notebook local:} \enlacenotebook
+\end{center}
+
+\section{Planteamiento y datasets}
+En aplicaciones críticas no basta acertar: hay que auditar \emph{por qué} decide un modelo y si depende de atajos espurios. Se eligió un dataset por dominio del enunciado, comparando modelos base interpretables frente a la arquitectura principal y midiendo la fidelidad de cada explicación mediante una \textbf{prueba común de borrado}. Todo corrió localmente en \textbf{CPU} (12 hilos) en \textbf{56.7 min} totales (51.3 min de entrenamiento para 11 modelos), guardando pesos e historiales para reproducibilidad.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}l l X X@{}}
+\toprule
+Dominio & Dataset & Modelos (base $\rightarrow$ principal) & Técnicas de explicabilidad \\
+\midrule
+Visión & \textbf{CIFAR-10} (60\,k fotos $32\times 32$, 10 clases) & MLP $\rightarrow$ \textbf{CNN} & \textbf{Grad-CAM}, mapa de gradientes, ``tapar el centro'' \\
+Series & \textbf{ECG5000} (5\,000 latidos, 140 pasos, 5 clases) & Reg.\ log., Random Forest $\rightarrow$ \textbf{BiLSTM + atenc.} & \textbf{Gradientes integrados}, oclusión, \textbf{atención} \\
+Texto & \textbf{PubMed 20k RCT} (240\,k frases, 5 secciones) & TF-IDF + reg.\ log.\ $\rightarrow$ \textbf{BERT mini} & \textbf{Atención \texttt{[CLS]}}, \emph{rollout}, \textbf{LIME} \\
+Tabular & \textbf{Adult Census} (48\,842 registros, $>50\text{K}$) & Reg.\ log., Árbol, RF $\rightarrow$ \textbf{XGBoost} & \textbf{SHAP} (\texttt{TreeExplainer}), \textbf{LIME}, sesgo por sexo \\
+\bottomrule
+\end{tabularx}
+\caption{Dominios, datasets, modelos y técnicas de explicabilidad evaluadas.}
+\end{table}
+
+La exploración reveló riesgos previos en cada dominio: en \textbf{CIFAR-10} (balanceado), \emph{avión} y \emph{barco} presentan bordes azulados ($B-R=+0.076$ y $+0.091$) frente a animales (\emph{rana} $-0.103$); en \textbf{ECG5000} el desbalance es severo (58.4\,\% Normal, 35.3\,\% R-on-T, 3.9\,\% SP, 1.9\,\% PVC, 0.5\,\% UB), siendo el \emph{falso normal} el error crítico; en \textbf{PubMed RCT} (180\,040 frases en 15\,000 resúmenes) las secciones siguen orden estructural fijo; y en \textbf{Adult} (24.1\,\% $>50\text{K}$) existe una brecha real por sexo (30.6\,\% hombres vs.\ 10.9\,\% mujeres).
+
+\section{Preprocesamiento, arquitecturas y módulos de explicabilidad}
+\begin{itemize}
+\item \textbf{CIFAR-10.} División estratificada 45\,k/5\,k + 10\,k oficiales de prueba; estandarización por canal (0 = gris medio para borrado) y aumento de datos (volteo horizontal y recorte con relleno 4 px) solo para la CNN. Frente al \textbf{MLP} (1.71\,M parám.), la \textbf{CNN} usa 3 bloques dobles Conv $3\times 3$ + \texttt{BatchNorm} + ReLU (32/64/128 filtros), \emph{max pooling} y \emph{Global Average Pooling} (GAP; 289\,k parám., $6\times$ menos). El GAP preserva 128 mapas espaciales $8\times 8$ que habilitan \textbf{Grad-CAM} (equivalente al CAM original), comparado con gradientes (\emph{saliency}).
+\item \textbf{ECG5000.} Latidos prenormalizados (media 0, desv.\ 0.996; 0 = línea plana de referencia). Se unieron los 500 + 4\,500 latidos y se redividió 70/15/15\,\% estratificado para retener clases raras en prueba (15 PVC, 29 SP, 3 UB), aplicando pesos inversos a la frecuencia en la pérdida (0.34 Normal a 41.18 UB). Frente a regresión logística y Random Forest (300 árboles), la \textbf{BiLSTM + atención} (2 capas, 64 unidades/dir., 143\,k parám.) integra atención temporal ($\sum_t \alpha_t h_t$), contrastada con \textbf{gradientes integrados} (IG, 64 pasos; completitud verificada) y oclusión (ventana de 10 muestras).
+\item \textbf{PubMed 20k RCT.} Partición oficial por resumen (180\,k/30\,k/30\,k, sin fuga). \textbf{TF-IDF} (190\,137 uni+bigramas) + regresión logística aporta coeficientes globales; \textbf{BERT mini} (\texttt{google/bert\_uncased\_L-4\_H-256\_A-4}, 11.2\,M parám., WordPiece máx.\ 64 truncando 7.85\,\%) se ajustó 2 épocas sobre 60\,k frases en CPU (AdamW $10^{-4}$, calentamiento 10\,\%). Se eligió sobre BioBERT/PubMedBERT (110\,M) por coste en CPU y comparabilidad con la Práctica 6. Con \texttt{attn\_implementation="eager"} expone las 4 capas $\times$ 4 cabezas para atención \texttt{[CLS]} y \emph{rollout}, frente a \textbf{LIME} (agrupando subpalabras \texttt{\#\#}).
+\item \textbf{Adult.} Partición oficial 32\,561 / 16\,281 (15\,\% de train para validación). Se descartaron \texttt{fnlwgt} (peso muestral) y \texttt{educacion} (redundante con \texttt{anios\_educacion}); \texttt{?} pasó a ``Desconocido''. Un \texttt{ColumnTransformer} ajustado solo en train aplica \emph{one-hot} (91 columnas) y estandarización únicamente a regresión logística. Se comparó regresión logística, \textbf{árbol} (prof.\ 4), \textbf{Random Forest} (300) y \textbf{XGBoost} (prof.\ 5, parada en ronda 429/2\,000), explicado con \textbf{TreeSHAP} exacto (error máx.\ de aditividad $1.2\times 10^{-5}$) y \textbf{LIME}.
+\end{itemize}
+
+\textbf{Comparación de frameworks.} Las redes se implementaron en \textbf{PyTorch}, los modelos clásicos en \textbf{scikit-learn}/\textbf{XGBoost} y BERT en \textbf{Hugging Face}. Frente a \textbf{Keras} (Práctica 5, más conciso con \texttt{model.fit}), PyTorch facilitó la explicabilidad: Grad-CAM e IG se programaron a mano con \texttt{autograd} sobre mapas intermedios, la atención de BiLSTM se integró en la misma clase y Hugging Face expuso de forma nativa los pesos \texttt{eager}. En tabulares y ECG alineados, scikit-learn/XGBoost entrenaron en $<1.2$\,s con \texttt{ColumnTransformer} sin fuga y soporte exacto en \texttt{TreeExplainer}.
+
+\section{Resultados y fidelidad de explicaciones}
+La Tabla~\ref{tab:resultados} resume los 11 modelos (BLEU no aplica). En \textbf{CIFAR-10}, la CNN supera al MLP en +31.7 pp (0.839 vs.\ 0.522) con $6\times$ menos parámetros (\emph{gato} F1 0.688 y \emph{perro} 0.749 concentran confusiones). En \textbf{ECG5000}, Random Forest lidera en 5 clases (0.951) gracias a la alineación temporal de los latidos; BiLSTM + atención (0.895, F1 0.522 al fallar los 3 UB) logra sin embargo la \textbf{mayor sensibilidad binaria (0.990)} contra anormales (3 falsos normales frente a 5 de RF y 7 de RL). En \textbf{PubMed}, BERT mini supera a TF-IDF (0.840 vs.\ 0.823) con un tercio del entrenamiento (METHODS F1 0.914, RESULTS 0.896, OBJECTIVE 0.621). En \textbf{Adult}, XGBoost lidera (0.874), solo +2.9 pp arriba del árbol interpretable de profundidad 4 (0.845).
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.91}
+\begin{tabular}{@{}ll rrrr@{}}
+\toprule
+Dominio & Modelo & Accuracy & F1 macro & ROC-AUC & Tiempo CPU \\
+\midrule
+\multirow{2}{*}{Visión (CIFAR-10)} & MLP & 0.522 & 0.521 & 0.891 & 1.3 min \\
+ & \textbf{CNN} & \textbf{0.839} & \textbf{0.841} & \textbf{0.987} & 19.9 min \\
+\midrule
+\multirow{3}{*}{Series (ECG5000)} & Regresión logística & 0.899 & 0.552 & 0.812 & 0.5 s \\
+ & \textbf{Random Forest} & \textbf{0.951} & \textbf{0.613} & \textbf{0.969} & 0.9 s \\
+ & BiLSTM + atención (sens.\ bin.\ \textbf{0.990}) & 0.895 & 0.522 & 0.931 & 4.3 min \\
+\midrule
+\multirow{2}{*}{Texto (PubMed RCT)} & TF-IDF + regresión logística & 0.823 & 0.760 & 0.959 & 1.0 min \\
+ & \textbf{BERT mini} (\emph{fine-tuning}) & \textbf{0.840} & \textbf{0.779} & \textbf{0.967} & 24.8 min \\
+\midrule
+\multirow{4}{*}{Tabular (Adult)} & Regresión logística & 0.852 & 0.782 & 0.905 & 0.2 s \\
+ & Árbol de decisión (prof.\ 4) & 0.845 & 0.756 & 0.870 & $<0.1$ s \\
+ & Random Forest & 0.866 & 0.796 & 0.916 & 1.0 s \\
+ & \textbf{XGBoost} & \textbf{0.874} & \textbf{0.815} & \textbf{0.928} & 1.2 s \\
+\bottomrule
+\end{tabular}
+\caption{Desempeño en el conjunto de prueba de los 11 modelos entrenados.}
+\label{tab:resultados}
+\end{table}
+
+\textbf{Fidelidad de explicaciones.} La prueba común de borrado (Tabla~\ref{tab:fidelidad} y Figura~\ref{fig:fidelidad}) evalúa la caída de probabilidad al ocultar lo marcado por cada método frente al azar. En \textbf{CIFAR-10 $32\times 32$}, Grad-CAM (0.83$\times$/0.87$\times$) y gradientes (0.92$\times$/0.89$\times$) caen \emph{menos} que el azar: aunque Grad-CAM localiza bien el objeto (Figura~\ref{fig:gradcam}), dispersar píxeles grises al azar en $32\times 32$ corrompe más filtros $3\times 3$ que un parche compacto. En \textbf{ECG5000}, \textbf{IG (9.92$\times$)} y oclusión (8.68$\times$) triplican a la \textbf{atención (3.08$\times$)} al 10\,\% ($r=0.296$ entre $|$IG$|$ y atención vs.\ $r=0.433$ con RF). En \textbf{PubMed}, \textbf{LIME (8.77$\times$)} vence a \emph{rollout} (5.43$\times$) y atención \texttt{[CLS]} (4.92$\times$), confirmando que atención no equivale a explicación. En \textbf{Adult}, \textbf{SHAP (6.43$\times$)} duplica a \textbf{LIME (2.90$\times$)}, que sobre 91 columnas \emph{one-hot} premia indicadores ausentes (\texttt{pais\_France=0}).
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+Dominio (modelo) & Borrado ($p_{\text{orig}}$) & Azar & Caída media y razón frente al azar por método \\
+\midrule
+CIFAR-10 (CNN) & 10\,\% / 20\,\% px (0.867) & 0.380 / 0.615 & Grad-CAM: 0.316 (0.83$\times$) / 0.536 (0.87$\times$); Grad.: 0.350 (0.92$\times$) / 0.550 (0.89$\times$) \\
+ECG5000 (BiLSTM) & 10\,\% / 20\,\% pasos (0.800) & 0.059 / 0.132 & \textbf{IG}: 0.590 (\textbf{9.92$\times$}) / 0.587 (4.46$\times$); Ocl.: 0.516 (8.68$\times$) / 0.446 (3.39$\times$); Atenc.: 0.183 (3.08$\times$) / 0.300 (2.28$\times$) \\
+PubMed (BERT) & 3 palabras (0.893) & 0.039 & \textbf{LIME}: 0.339 (\textbf{8.77$\times$}); \emph{Rollout}: 0.210 (5.43$\times$); Atención \texttt{[CLS]}: 0.190 (4.92$\times$) \\
+Adult (XGBoost) & 3 atributos (0.879) & 0.052 & \textbf{SHAP}: 0.335 (\textbf{6.43$\times$}); LIME: 0.151 (2.90$\times$) \\
+\bottomrule
+\end{tabularx}
+\caption{Prueba común de fidelidad por borrado en los cuatro dominios.}
+\label{tab:fidelidad}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figuras/fidelidad_explicaciones.png}
+\caption{Caída de probabilidad al borrar los elementos señalados frente al azar (20\,\% en CIFAR-10 y ECG; 3 palabras en PubMed; 3 atributos en Adult).}
+\label{fig:fidelidad}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.70\textwidth]{figuras/gradcam_aciertos.png}
+\caption{CIFAR-10: aciertos de la CNN con Grad-CAM (localización semántica) y mapas de gradientes (más ruidosos).}
+\label{fig:gradcam}
+\end{figure}
+
+\section{Análisis de errores, sesgos y decisiones críticas}
+\begin{itemize}
+\item \textbf{Uso del fondo (CIFAR-10).} Al tapar el centro $16\times 16$ (256 px), el \emph{recall} colapsa en animales (\emph{perro} $0.676\rightarrow 0.065$, \emph{ciervo} $0.834\rightarrow 0.089$, \emph{rana} $0.859\rightarrow 0.135$), pero resiste en \emph{pájaro} (0.758), \emph{avión} (0.719), \emph{auto} (0.665), \emph{camión} (0.591) y \emph{barco} (0.563). Sin centro, la CNN predice \emph{pájaro} en 34.4\,\% y \emph{avión} en 18.6\,\% de las fotos, probando explotación del contexto.
+\item \textbf{Falsos normales (ECG5000).} La BiLSTM solo deja escapar \textbf{3 de 312} anormales (sensibilidad 99.0\,\%, AUC binario 0.998): un SP confiado (576, $p_{\text{Normal}}=0.96$), un PVC incierto (680, $p_{\text{Normal}}=0.38$, $p_{\text{UB}}=0.29$) y un R-on-T limítrofe (738, $p_{\text{Normal}}=0.54$). Derivar a revisión todo caso con $p_{\text{Normal}}<0.70$ atraparía 2 de los 3 errores críticos. IG y oclusión destacan el complejo QRS y la onda terminal (Figura~\ref{fig:ecg}).
+\item \textbf{Sesgo posicional y léxico (PubMed).} Una línea base que solo mira la \textbf{posición} de la frase (sin texto) logra \textbf{69.4\,\%} de accuracy (F1 0.626). En errores de BERT, cuando frases de CONCLUSIONS o METHODS contienen \texttt{( p = @ )}, atención y \emph{rollout} se disparan en ese patrón y predicen RESULTS con 99\,\% de confianza.
+\item \textbf{Sesgo de género y \emph{proxies} (Adult).} En $|$SHAP$|$ global dominan \texttt{estado\_civil} (1.007), \texttt{edad} (0.746), \texttt{anios\_educacion} (0.489) y \texttt{ganancia\_capital} (0.483), junto a \texttt{relacion} (0.335) y \texttt{sexo} (0.149). XGBoost reproduce la disparidad del censo (selección 0.260 H vs.\ 0.083 M; TPR 0.668 vs.\ 0.600; FPR 0.085 vs.\ 0.020). En el contrafactual (mujer viuda real $>50\text{K}$, 41 años, 15 años educ., 52 h/sem, \texttt{Prof-specialty}), cambiar solo \texttt{sexo} a \emph{Male} dispara la probabilidad de \textbf{0.342 a 0.607} (SHAP de \texttt{sexo\_Female} $= -0.370$). Un \textbf{XGBoost ``ciego''} sin \texttt{sexo} ni \texttt{raza} mantiene AUC 0.9275 y \textbf{conserva el sesgo} (selección 0.254 vs.\ 0.086; TPR 0.662 vs.\ 0.598; FPR 0.080 vs.\ 0.023; Figura~\ref{fig:adult}), redirigiéndolo a \emph{proxies}: \texttt{estado\_civil} (brecha SHAP H$-$M sube de 0.878 a 1.004) y \texttt{relacion} (\texttt{Husband}: 13\,192 H vs.\ 1 M; \texttt{Wife}: 1\,566 M vs.\ 2 H).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.72\textwidth]{figuras/ecg_explicaciones.png}
+\caption{ECG5000: atribuciones de IG, Oclusión y Atención en un latido por clase (incluyendo un UB predicho como PVC).}
+\label{fig:ecg}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\textwidth]{figuras/adult_sesgo_sexo.png}
+\caption{Adult: equidad por sexo en XGBoost completo (izq.) frente a XGBoost ``ciego'' sin \texttt{sexo} ni \texttt{raza} (der.).}
+\label{fig:adult}
+\end{figure}
+
+\textbf{Decisiones críticas y regulación.} En \textbf{medicina}, unir atribuciones fieles (IG/oclusión) y umbrales de incertidumbre reduce falsos negativos y destapa atajos de fondo antes del despliegue. En \textbf{finanzas y regulación} (p.\,ej.\ AI Act), ocultar columnas protegidas (\emph{fairness through unawareness}) no evita discriminación indirecta: son imprescindibles auditorías por subgrupo, contrafactuales y SHAP para detectar \emph{proxies} y justificar decisiones individuales.
+
+\section{Conclusiones}
+\begin{itemize}
+\item No existe un método XAI universal: \textbf{IG} (9.92$\times$) domina en ECG, \textbf{LIME} (8.77$\times$) en texto con BERT y \textbf{TreeSHAP} (6.43$\times$) en tabulares, mientras que en imágenes $32\times 32$ las oclusiones estructuradas (``tapar el centro'') superan al borrado pixelar.
+\item Los pesos de \textbf{atención} (BiLSTM y BERT) dan pistas visuales rápidas pero son claramente menos fieles que gradientes integrados o perturbaciones (3.08$\times$ vs.\ 9.92$\times$ en ECG; 4.92$\times$ vs.\ 8.77$\times$ en PubMed).
+\item La explicabilidad auditó fallos invisibles en las métricas globales: atajos de fondo en visión, patrones \texttt{p = @} en PubMed, falsos normales rescatables por incertidumbre en ECG y sesgo persistente vía \texttt{estado\_civil}/\texttt{relacion} en el modelo ``ciego''.
+\end{itemize}
+
+\end{document}

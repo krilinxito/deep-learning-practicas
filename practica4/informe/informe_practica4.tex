@@ -1,0 +1,257 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 4 — Redes Neuronales Convolucionales (CNN)}\\[2pt]
+\large Convolución manual y clasificación en CIFAR-10 y SVHN con TensorFlow/Keras y PyTorch}
+\author{Maximiliano Gomez Mallo}
+\date{23 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook:} \texttt{practica4\_cnn\_cifar10\_svhn.ipynb}
+\end{center}
+
+\section{Selección de datasets, EDA y preprocesamiento}
+De la lista del enunciado se eligieron \textbf{CIFAR-10} y \textbf{SVHN} (\emph{Street View House Numbers}), ambos
+descargados mediante \texttt{torchvision.datasets}. Como el entrenamiento se ejecutó en \textbf{CPU} (TensorFlow nativo en Windows no utiliza
+GPU), se descartaron los conjuntos masivos (ImageNet, Open Images, MS COCO —además enfocado en detección/segmentación—),
+CIFAR-100 (solo 500 imágenes por clase para entrenar desde cero) y los conjuntos de imágenes grandes con pocas muestras por
+clase pensados para \emph{transfer learning} (Caltech 256, Oxford Flowers, Stanford Cars, MIT Indoor). En cambio, CIFAR-10
+y SVHN comparten exactamente el mismo formato RGB de $32 \times 32 \times 3$ (3\,072 valores \texttt{uint8} por imagen,
+rango 0–255) y 10 clases, lo que permite evaluar una misma CNN sobre dos escenarios complementarios: objetos naturales
+balanceados frente a dígitos de fachadas reales con desbalance y ruido.
+
+\begin{table}[ht]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+Dataset & División (train / val / test) & Balanceo & Hallazgos principales del EDA \\
+\midrule
+\textbf{CIFAR-10} & 45\,000 / 5\,000 / 10\,000 & Exacto (10.0\,\% c/u) & Alto contraste ($\sigma\approx 62$–67 por canal;
+media R/G/B 125.3/123.0/113.9). Fondos típicos por clase (azul en Avión/Barco, verde en Ciervo/Rana/Pájaro). 0 duplicados,
+0 fuga. \\
+\textbf{SVHN} & 65\,931 / 7\,326 / 26\,032 & Desbalance $2.98{:}1$ & Dígito ``1'' domina (18.92\,\%) frente al ``9''
+(6.36\,\%, ley de Benford). Menor contraste ($\sigma\approx 50$; media R/G/B 111.6/113.2/120.6), polaridad variable,
+dígitos vecinos en los bordes, 1 duplicado con etiqueta contradictoria y 0 fuga. \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen exploratorio de los dos datasets seleccionados (imágenes RGB $32 \times 32 \times 3$, 10 clases).}
+\label{tab:eda_p4}
+\end{table}
+
+\vspace{-0.2cm}
+En SVHN un predictor constante ``1'' ya acierta el 19.6\,\% en prueba; por ello, además de \emph{accuracy} y F1 ponderado,
+resulta imprescindible evaluar \textbf{F1 macro}. Las imágenes casi planas (contraste $<10$) son marginales (1 en CIFAR-10,
+2 en SVHN), por lo que no se eliminaron muestras. El \textbf{preprocesamiento} respetó la geometría 2D:
+(1) \textbf{sin aplanar}, conservando los tensores $32 \times 32 \times 3$ para explotar la vecindad espacial;
+(2) normalización a $[0,1]$ (\texttt{float32} dividiendo entre 255, sin fuga de información);
+(3) división \emph{hold-out} estratificada 90/10 del conjunto de entrenamiento en validación (\texttt{random\_state=42}),
+manteniendo intacta la prueba oficial;
+(4) etiquetas \emph{one-hot} en Keras frente a enteros 0–9 en PyTorch; y
+(5) adaptación del orden de ejes: \textbf{NHWC} \texttt{(N, 32, 32, 3)} en TensorFlow/Keras frente a \textbf{NCHW}
+\texttt{(N, 3, 32, 32)} mediante \texttt{transpose(0, 3, 1, 2)} en PyTorch.
+
+\section{Cálculo manual de convolución 2D y max pooling}
+Para verificar el funcionamiento interno de una capa convolucional se implementaron desde cero —con bucles explícitos de
+multiplicación elemento a elemento, suma, sesgo, activación ReLU y max pooling $2 \times 2$ con paso 2— sobre una imagen
+sintética de $6 \times 6$ con una banda diagonal clara (valores 7–9 sobre fondo 0–2), un kernel $3 \times 3$ detector de
+bordes verticales ($\text{col}_1 = +1$, $\text{col}_2 = 0$, $\text{col}_3 = -1$), sesgo $b = -2$, paso 1 y sin relleno
+(\texttt{padding="valid"}). Usar $6 \times 6$ produce un mapa $4 \times 4$ que se reduce exactamente a $2 \times 2$ tras
+el pooling sin descartar bordes. Por ejemplo, en la esquina $(0,0)$ la ventana superior izquierda produce
+$(9+8+7)\cdot 1 + (1+2+9)\cdot (-1) = 12 \xrightarrow{+(-2)} 10 \xrightarrow{\text{ReLU}} 10$; el sesgo $-2$ actúa como
+umbral de activación y ReLU elimina las transiciones de signo opuesto (borde izquierdo de la banda). El max pooling sobre
+los cuatro bloques $2 \times 2$ devuelve $\begin{bmatrix} 21 & 15 \\ 0 & 13 \end{bmatrix}$ (Figura~\ref{fig:conv_manual}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.90\textwidth]{figuras/convolucion_manual.png}
+\vspace{-0.2cm}
+\caption{Cálculo manual paso a paso: imagen $6 \times 6$, kernel detector de bordes verticales $3 \times 3$, convolución
+con sesgo $-2$, activación ReLU y max pooling $2 \times 2$ (paso 2).}
+\label{fig:conv_manual}
+\end{figure}
+
+Al comparar la implementación manual frente a \texttt{tf.nn.conv2d}/\texttt{tf.nn.max\_pool} (entrada NHWC, kernel
+$H\times W\times C_{\text{in}}\times F$) y \texttt{nn.Conv2d}/\texttt{nn.MaxPool2d} (entrada NCHW, kernel
+$F\times C_{\text{in}}\times H\times W$), la \textbf{diferencia máxima absoluta fue exactamente 0.0} en las tres etapas
+(convolución+sesgo, ReLU y max pooling). Nótese que los frameworks ejecutan estrictamente una \emph{correlación cruzada}
+(sin rotar el kernel $180^\circ$), lo cual es irrelevante al aprender los pesos. Aplicado sobre un avión real de CIFAR-10
+en grises ($32 \times 32$), el filtro vertical y su transpuesto resaltan los contornos ($30 \times 30$) y el max pooling
+reduce la resolución a la mitad ($15 \times 15$) preservando la presencia de bordes; de hecho, los 32 filtros $3\times 3\times 3$
+aprendidos por la primera capa de la CNN en CIFAR-10 mostraron patrones equivalentes de detectores de bordes orientados y
+selectores de color.
+
+\section{Arquitectura CNN e implementación}
+Se diseñó la misma CNN en TensorFlow 2.21 / Keras 3.15 (\texttt{Sequential}) y PyTorch 2.15 en CPU (\texttt{nn.Module},
+12 hilos) para ambos datasets, con \textbf{356\,810 parámetros entrenables exactos}:
+\[
+\text{Entrada }(32\times 32\times 3)
+\;\rightarrow\; \bigl[\text{Conv }3\times 3\;(32/64/128,\;\text{ReLU, same}) \rightarrow \text{MaxPool }2\times 2 \rightarrow \text{Dropout }0.25\bigr]_{\times 3}
+\]
+\[
+\;\rightarrow\; \text{Flatten }(2\,048) \;\rightarrow\; \text{Dense }(128,\text{ReLU}) \;\rightarrow\; \text{Dropout }(0.5)
+\;\rightarrow\; \text{Dense }(10,\text{Softmax}).
+\]
+Los mapas espaciales se reducen en pirámide ($32\times 32 \rightarrow 16\times 16 \rightarrow 8\times 8 \rightarrow
+4\times 4$) mientras se duplican los filtros ($32 \rightarrow 64 \rightarrow 128$), capturando primero bordes y después
+texturas y partes del objeto. Gracias a los pesos compartidos, las tres capas convolucionales suman solo \textbf{93\,248
+parámetros} (896 + 18\,496 + 73\,856, el 26.1\,\% de la red), mientras que la capa densa $2\,048 \rightarrow 128$ concentra
+\textbf{262\,272 parámetros} (73.5\,\%, más 1\,290 en la salida); por ello se aplicó Dropout más exigente (0.5 frente a
+0.25) en la cabeza densa. En PyTorch se empleó \texttt{padding=1} (equivalente a \texttt{same} con kernel $3\times 3$),
+salida en \emph{logits} con \texttt{nn.CrossEntropyLoss} (aplicando \texttt{torch.softmax} al predecir) e inferencia por
+lotes de 1\,000 para procesar las 26\,032 imágenes de prueba de SVHN sin saturar memoria. Los cuatro entrenamientos usaron
+Adam ($\text{lr}=0.001$), 15 épocas, lotes de 128 y semilla 42.
+
+\section{Resultados}
+La Tabla~\ref{tab:res_p4} concentra los tiempos de entrenamiento en CPU, el comportamiento de generalización (evaluando
+entrenamiento con Dropout desactivado) y las métricas definitivas en prueba para los cuatro modelos.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}ll r ccc cccc c@{}}
+\toprule
+Dataset & Framework & Tiempo & Train* & Val & Brecha & Acc. test & Prec. M & Rec. M & F1 M & F1 W \\
+\midrule
+\multirow{2}{*}{CIFAR-10} & Keras & 185.1 s & 0.8011 & 0.7418 & 0.0593 & \textbf{0.7468} & 0.7569 & 0.7468 & \textbf{0.7475} & 0.7475 \\
+& PyTorch & 581.9 s & 0.7842 & 0.7360 & 0.0482 & 0.7402 & 0.7480 & 0.7402 & 0.7405 & 0.7405 \\
+\midrule
+\multirow{2}{*}{SVHN} & Keras & 327.8 s & 0.9339 & 0.9139 & 0.0200 & \textbf{0.9184} & 0.9119 & 0.9090 & \textbf{0.9098} & 0.9183 \\
+& PyTorch & 892.2 s & 0.9240 & 0.9053 & 0.0187 & 0.9066 & 0.9000 & 0.8950 & 0.8968 & 0.9064 \\
+\bottomrule
+\end{tabular}
+\caption{Resultados de la CNN (356\,810 parámetros, 15 épocas en CPU). *Exactitud en entrenamiento medida sin Dropout; M =
+macro, W = ponderado. Coincidencia de predicciones entre frameworks: 82.12\,\% en CIFAR-10 y 93.47\,\% en SVHN.}
+\label{tab:res_p4}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/curvas_entrenamiento.png}
+\vspace{-0.2cm}
+\caption{Curvas de entropía cruzada y exactitud durante las 15 épocas en CIFAR-10 (arriba) y SVHN (abajo) para Keras y
+PyTorch.}
+\label{fig:curvas_p4}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.64\textwidth]{figuras/matrices_confusion.png}
+\vspace{-0.2cm}
+\caption{Matrices de confusión en el conjunto de prueba para CIFAR-10 (arriba) y SVHN (abajo) en Keras y PyTorch.}
+\label{fig:cm_p4}
+\end{figure}
+
+\section{Análisis de resultados, arquitecturas y frameworks}
+\textbf{Curvas, convergencia y sobreajuste.} En las cuatro gráficas de la Figura~\ref{fig:curvas_p4}, la exactitud de
+validación permanece por encima de la de entrenamiento durante las 15 épocas porque el entrenamiento se evalúa con Dropout
+encendido (25\,\% de mapas y 50\,\% de la capa densa apagados) y promediado intra-época. Al medir sin Dropout
+(Tabla~\ref{tab:res_p4}) aparece la brecha real: en \textbf{CIFAR-10} es de 5.9 puntos en Keras y 4.8 en PyTorch
+(\emph{sobreajuste leve}), con \texttt{val\_loss} descendiendo hasta el final (mínimos de 0.7153 en época 14 y 0.7376 en
+época 15), lo que indica que el modelo aún mejoraría con más épocas. En \textbf{SVHN} la convergencia es rápida (56–79\,\%
+ya en la época 1, estabilizado desde la época $\approx$9 en $\sim$0.91 y \texttt{val\_loss} mínimo 0.2836/0.3145 en épocas
+13–14), con una brecha de apenas 1.9–2.0 puntos (\emph{prácticamente sin sobreajuste}). PyTorch arranca más lento en SVHN
+en la época 1 (23.3\,\% frente a 43.6\,\% en Keras) debido a la inicialización por defecto (Kaiming uniforme frente a Glorot
+uniforme), pero desde la época 3 las trayectorias se igualan. En los cuatro modelos la prueba confirma la validación con
+diferencias $\le 0.5$ puntos.
+
+\textbf{Desempeño por clase y análisis de errores.} En \textbf{CIFAR-10} ($\approx$74–75\,\%, 2\,532 errores de 10\,000 en
+Keras; Figura~\ref{fig:cm_p4}), los vehículos alcanzan los mejores F1 (\emph{Automóvil} 0.875, \emph{Barco} 0.862,
+\emph{Camión} 0.840), mientras que los animales concentran la dificultad: \emph{Gato} (0.570), \emph{Perro} (0.617),
+\emph{Pájaro} (0.625) y \emph{Ciervo} (0.691). La confusión dominante es \textbf{Perro $\rightarrow$ Gato (290 imágenes},
+29\,\% de los perros; en sentido contrario 94), haciendo que \emph{Gato} presente precisión baja (0.494) y recall más alto
+(0.673); siguen Pájaro $\rightarrow$ Ciervo (106), Pájaro $\rightarrow$ Gato (95), Pájaro $\rightarrow$ Rana (88) y
+Automóvil $\rightarrow$ Camión (81). Los errores visuales confirmaron la hipótesis del EDA: la red se apoya parcialmente en
+el fondo (p.\,ej. barcos sobre agua verdosa predichos como \emph{Rana} o ciervos contra cielo como \emph{Avión}). En
+\textbf{SVHN} ($\approx$91–92\,\%, 2\,124 errores de 26\,032 en Keras), el F1 macro (0.910/0.897) queda por debajo del
+ponderado (0.918/0.906) por efecto del desbalance: los dígitos mayoritarios \textbf{1 y 2} lideran (F1 0.941 y 0.947 en
+Keras) mientras los menos frecuentes \textbf{9} (0.862), \textbf{8} (0.875) y \textbf{6} (0.887) rinden peor. Las
+confusiones principales responden tanto a parecido geométrico (3 $\rightarrow$ 9: 110; 5 $\rightarrow$ 3: 86; 8
+$\rightarrow$ 6: 80) como al sesgo hacia la clase mayoritaria ``1'' (4 $\rightarrow$ 1: 83; 3 $\rightarrow$ 1: 83; 7
+$\rightarrow$ 1: 79), sumado a desenfoque y dígitos adyacentes en el recorte.
+
+\textbf{Comparación de arquitecturas en CIFAR-10.} Para aislar el aporte de las convoluciones y del Dropout se compararon
+tres modelos en Keras con los mismos datos, 15 épocas y semilla (Tabla~\ref{tab:arq_p4} y Figura~\ref{fig:arq_p4}).
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l r r ccccc@{}}
+\toprule
+Arquitectura (CIFAR-10, Keras) & Parám. & Tiempo & Train* & Val & Brecha & Mín. loss val (ép.) & Loss final \\
+\midrule
+DNN densa (Práctica 3: 256–128) & 820\,874 & 35.9 s & 0.4367 & 0.4146 & 0.0221 & 1.6867 (15) & 1.6867 \\
+CNN sin Dropout & 356\,810 & 203.3 s & 0.8735 & 0.7178 & 0.1557 & 0.7941 (7) & 1.0208 \\
+\textbf{CNN propuesta (Dropout 0.25/0.5)} & 356\,810 & 185.1 s & 0.8011 & \textbf{0.7418} & 0.0593 & \textbf{0.7153} (14) & \textbf{0.7194} \\
+\bottomrule
+\end{tabular}
+\caption{Comparación de arquitecturas en CIFAR-10 (Keras, 15 épocas; *exactitud de entrenamiento sin Dropout).}
+\label{tab:arq_p4}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.84\textwidth]{figuras/comparacion_arquitecturas.png}
+\vspace{-0.2cm}
+\caption{Pérdida (izquierda: continua = validación, discontinua = entrenamiento) y exactitud de validación (derecha) de las
+tres arquitecturas en CIFAR-10.}
+\label{fig:arq_p4}
+\end{figure}
+
+El contraste es concluyente: (1) la \textbf{DNN densa} tiene $2.3\times$ más parámetros (820\,874) y se estanca en
+\textbf{41.5\,\%} de validación (43.7\,\% en entrenamiento), un caso neto de \textbf{subajuste}: al aplanar fotos RGB con
+objetos desplazados y fondos variados pierde la localidad espacial; la CNN gana \textbf{+33 puntos} con menos de la mitad de
+parámetros. (2) La \textbf{CNN sin Dropout} presenta un \textbf{sobreajuste de libro}: \texttt{val\_loss} toca mínimo en la
+época 7 (0.7941) y asciende hasta 1.0208 mientras la pérdida de entrenamiento sigue cayendo, abriendo una brecha de 15.6
+puntos. (3) Incorporar \textbf{Dropout} reduce la brecha a 5.9 puntos, frena el rebote de la pérdida y supera a la versión
+sin regularizar desde la época 10, logrando +2.4 puntos adicionales en validación (0.7418 frente a 0.7178).
+
+\textbf{Comparación TensorFlow/Keras vs PyTorch.} Ambos frameworks llegan a precisiones muy cercanas (diferencias de 0.7 y
+1.2 puntos en prueba, dentro de la variabilidad de inicialización y orden de lotes), coincidiendo en el 82.1\,\% de las
+predicciones en CIFAR-10 y el 93.5\,\% en SVHN. Sin embargo, en CNN las diferencias prácticas se amplifican respecto a la
+Práctica 3: en CPU, Keras resultó \textbf{$\approx$3 veces más rápido} (185 vs 582 s en CIFAR-10; 328 vs 892 s en SVHN)
+porque compila el paso de entrenamiento en grafo (\texttt{tf.function}) y aprovecha las optimizaciones Intel oneDNN para
+convoluciones, mientras que el bucle manual de PyTorch construye cada lote en Python muestra a muestra; además Keras infiere
+automáticamente el tamaño tras \texttt{Flatten} y trabaja en NHWC nativo. En contrapartida, PyTorch obliga a transponer a
+NCHW y calcular explícitamente \texttt{128 * 4 * 4}, pero otorga control total sobre tensores, pesos e inferencia por lotes.
+
+\section{Conclusiones y mejoras}
+\begin{itemize}
+\item \textbf{Convolución y datos.} La verificación manual coincidió con error 0.0 frente a TensorFlow y PyTorch, y los
+filtros aprendidos por la primera capa reprodujeron detectores de bordes y color. La EDA anticipó fielmente los errores de
+ambos dominios (Perro$\leftrightarrow$Gato y sesgo de fondo en CIFAR-10; dígitos parecidos y sesgo hacia el ``1'' en SVHN).
+\item \textbf{Arquitectura convolucional.} La CNN de 356\,810 parámetros alcanzó \textbf{74.7\,\% en CIFAR-10} y
+\textbf{91.8\,\% en SVHN} (Keras), aventajando en +33 puntos a una DNN con $2.3\times$ más parámetros; los pesos
+compartidos y la localidad 2D son decisivos en imágenes reales. Sin Dropout la misma CNN sobreajusta desde la época 7
+(brecha 15.6 puntos frente a 5.9 con Dropout).
+\item \textbf{Validación y frameworks.} La validación permitió diagnosticar subajuste (DNN), sobreajuste (CNN sin Dropout),
+convergencia (SVHN) y margen de mejora (CIFAR-10) sin tocar la prueba, que confirmó la validación ($\Delta\le 0.5$ puntos);
+en SVHN, F1 macro evitó ocultar la caída en dígitos minoritarios (6, 8, 9). Keras destacó por productividad y velocidad en
+CPU ($\approx 3\times$); PyTorch, por flexibilidad y transparencia interna.
+\item \textbf{Mejoras futuras.} Entrenar CIFAR-10 más épocas con \emph{early stopping}; incorporar \emph{Batch
+Normalization} y bloques de doble convolución; aplicar aumento de datos acorde a cada tarea (volteos y recortes en
+CIFAR-10; solo pequeños desplazamientos en SVHN, ya que voltear un dígito altera su clase); usar pesos de clase en SVHN; y
+emplear \emph{transfer learning} desde redes preentrenadas en ImageNet para superar el 90\,\% en CIFAR-10.
+\end{itemize}
+
+\end{document}

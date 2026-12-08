@@ -1,0 +1,242 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 3 — Redes Neuronales Profundas (DNN)}\\[2pt]
+\large Exploración, preprocesamiento y clasificación en Fashion-MNIST con TensorFlow/Keras y PyTorch}
+\author{Maximiliano Gomez Mallo}
+\date{23 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook:} \texttt{practica3\_fashion\_mnist.ipynb}
+\end{center}
+
+\section{Dataset y análisis exploratorio (EDA)}
+Se seleccionó \textbf{Fashion-MNIST} (Zalando Research, cargado con \texttt{torchvision.datasets.FashionMNIST}):
+70\,000 imágenes en escala de grises de $28 \times 28$ píxeles (\texttt{uint8}, rango 0–255) repartidas en 10 clases de
+prendas (60\,000 para entrenamiento y 10\,000 para prueba). Frente al MNIST clásico —donde una red densa simple supera el
+98\,\% y deja pocos errores analizables—, Fashion-MNIST comparte exactamente su formato pero plantea un problema más
+realista, con categorías visualmente cercanas (camiseta, suéter, abrigo y camisa) que permiten observar con claridad el
+sobreajuste, el efecto del Dropout y una matriz de confusión interpretable.
+
+La exploración inicial confirmó las siguientes propiedades del conjunto de datos:
+\begin{itemize}
+\item \textbf{Balanceo exacto.} Cada una de las 10 clases cuenta con 6\,000 imágenes en entrenamiento y 1\,000 en prueba
+(10.0\,\% por categoría). Como adivinar siempre la misma clase daría solo un 10\,\%, la \emph{accuracy} resulta
+representativa, complementada con precisión, \emph{recall} y F1 por clase para localizar los fallos.
+\item \textbf{Intensidades y siluetas.} El 50.21\,\% de los 47 millones de píxeles de entrenamiento vale 0 (fondo negro) y
+la intensidad media global es 72.94, variando por clase desde 34.9 (Sandalia) hasta 98.3 (Abrigo). Las imágenes promedio
+por clase anticiparon el núcleo del problema: \emph{Camiseta, Suéter, Abrigo y Camisa} comparten silueta de torso con
+mangas, y los tres calzados (\emph{Sandalia, Zapatilla, Botín}) se parecen entre sí; en cambio \emph{Pantalón} y
+\emph{Bolso} exhiben contornos únicos.
+\item \textbf{Integridad y ruido.} Las 60\,000 imágenes de entrenamiento son todas distintas (0 duplicados exactos, 0
+etiquetas contradictorias) y ninguna imagen de prueba aparece en entrenamiento (0 fuga de información). El único ``ruido''
+es la ambigüedad visual propia de $28 \times 28$ píxeles en grises, que impone un techo natural al rendimiento.
+\end{itemize}
+
+\section{Preprocesamiento y arquitectura DNN}
+Como Fashion-MNIST no presenta valores faltantes ni duplicados, el preprocesamiento se concentró en adecuar los tensores a
+una red totalmente conectada sin introducir fuga de información:
+\begin{itemize}
+\item \textbf{Aplanado y normalización.} Cada matriz $28 \times 28$ se transformó en un vector de 784 valores
+(\texttt{Dense} y \texttt{nn.Linear} operan sobre vectores) y se dividió entre 255 (\texttt{float32} en $[0,1]$). Al ser
+255 el máximo teórico del píxel, no se ajustan estadísticas de los datos y no existe fuga.
+\item \textbf{Validación \emph{hold-out}.} Los 60\,000 ejemplos de entrenamiento se dividieron de forma estratificada
+(semilla 42) en \textbf{50\,000 de entrenamiento} y \textbf{10\,000 de validación} (1\,000 por clase),
+reservando los 10\,000 de prueba para una única evaluación final. Con 10\,000 muestras la estimación es estable
+($\approx\pm 0.3$ puntos) sin multiplicar cinco veces el coste computacional de una validación cruzada.
+\item \textbf{Etiquetas.} Se aplicó codificación \emph{one-hot} de 10 columnas en Keras (\texttt{categorical\_crossentropy}),
+mientras PyTorch recibe directamente los índices enteros 0–9 (\texttt{nn.CrossEntropyLoss}).
+\end{itemize}
+
+Para una comparación justa se implementó idéntica DNN en TensorFlow 2.21 / Keras 3.15
+(\texttt{Sequential}) y en PyTorch 2.15 sobre CPU (\texttt{nn.Module}), con \textbf{235\,146 parámetros entrenables}:
+\begin{center}
+\footnotesize\texttt{Entrada(784) $\rightarrow$ Dense(256, ReLU) $\rightarrow$ Dropout(0.3) $\rightarrow$ Dense(128, ReLU) $\rightarrow$ Dropout(0.3) $\rightarrow$ Dense(10, Softmax)}
+\end{center}
+Las capas densas aportan $200\,960$ ($784\times 256+256$), $32\,896$ ($256\times 128+128$) y $1\,290$ ($128\times 10+10$)
+parámetros, respectivamente. La estructura en embudo combina píxeles en representaciones progresivamente más abstractas con
+ReLU (evita saturación positiva), Dropout de 0.3 para frenar la memorización y salida Softmax para probabilidades
+multiclase. En PyTorch la capa final devuelve \emph{logits} porque \texttt{nn.CrossEntropyLoss} fusiona
+\texttt{LogSoftmax} y \texttt{NLLLoss} con mayor estabilidad numérica, aplicando \texttt{torch.softmax} explícitamente al
+predecir. Ambos modelos entrenaron 20 épocas con Adam ($\text{lr}=0.001$), lotes de 128 (391 pasos/época) y semilla 42.
+
+\section{Resultados}
+La Tabla~\ref{tab:res_p3} resume el desempeño de ambos frameworks en validación y en las 10\,000 imágenes de prueba, y la
+Tabla~\ref{tab:clases_p3} detalla las métricas por categoría.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l r r cc cccc@{}}
+\toprule
+Framework & Parám. & Tiempo & Mín. loss val (ép.) & Val acc. & Test acc. & Prec. M & Rec. M & F1 M \\
+\midrule
+TensorFlow / Keras & 235\,146 & 42.0 s & 0.2909 (16) & 0.8963 & 0.8828 & 0.884 & 0.883 & 0.8824 \\
+PyTorch & 235\,146 & 37.6 s & 0.2821 (19) & 0.8998 & \textbf{0.8854} & \textbf{0.885} & \textbf{0.885} & \textbf{0.8848} \\
+\bottomrule
+\end{tabular}
+\caption{Entrenamiento en CPU (20 épocas) y evaluación en prueba (10\,000 imágenes; M = macro).}
+\label{tab:res_p3}
+\end{table}
+
+\vspace{-0.25cm}
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}l ccc ccc@{}}
+\toprule
+& \multicolumn{3}{c}{TensorFlow / Keras} & \multicolumn{3}{c}{PyTorch} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Clase (1\,000 muestras c/u) & Precisión & Recall & F1 & Precisión & Recall & F1 \\
+\midrule
+Camiseta & 0.874 & 0.800 & 0.836 & 0.864 & 0.802 & 0.832 \\
+Pantalón & 0.999 & 0.959 & 0.979 & 0.988 & 0.975 & 0.981 \\
+Suéter & 0.825 & 0.757 & 0.789 & 0.793 & 0.806 & 0.800 \\
+Vestido & 0.819 & 0.939 & 0.875 & 0.832 & 0.927 & 0.877 \\
+Abrigo & 0.767 & 0.838 & 0.801 & 0.808 & 0.787 & 0.797 \\
+Sandalia & 0.985 & 0.961 & 0.973 & 0.966 & 0.976 & 0.971 \\
+Camisa & 0.720 & 0.687 & \textbf{0.703} & 0.718 & 0.689 & \textbf{0.703} \\
+Zapatilla & 0.917 & 0.978 & 0.947 & 0.956 & 0.946 & 0.951 \\
+Bolso & 0.968 & 0.979 & 0.974 & 0.966 & 0.984 & 0.975 \\
+Botín & 0.969 & 0.930 & 0.949 & 0.960 & 0.962 & 0.961 \\
+\bottomrule
+\end{tabular}
+\caption{Métricas por clase en el conjunto de prueba. Se resalta en negrita la clase más difícil (\emph{Camisa}).}
+\label{tab:clases_p3}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.76\textwidth]{figuras/curvas_entrenamiento.png}
+\vspace{-0.2cm}
+\caption{Curvas de entropía cruzada y exactitud durante las 20 épocas en Keras (arriba) y PyTorch (abajo).}
+\label{fig:curvas_p3}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.86\textwidth]{figuras/matrices_confusion.png}
+\vspace{-0.2cm}
+\caption{Matrices de confusión en el conjunto de prueba para Keras (izquierda) y PyTorch (derecha).}
+\label{fig:cm_p3}
+\end{figure}
+
+\section{Análisis de resultados, arquitecturas y frameworks}
+\textbf{Curvas de aprendizaje y diagnóstico.} Ambos frameworks exhiben trayectorias prácticamente idénticas
+(Figura~\ref{fig:curvas_p3}). La pérdida de entrenamiento desciende de forma continua durante las 20 épocas (0.649
+$\rightarrow$ 0.259 en Keras; 0.677 $\rightarrow$ 0.255 en PyTorch), mientras la de validación cae rápidamente hasta la época
+8 y se estabiliza en torno a 0.29–0.30 sin repuntar de manera marcada (mínimos en las épocas 16 y 19). Durante las primeras
+épocas la exactitud de entrenamiento aparece por debajo de la de validación porque se mide \emph{con Dropout activo} y
+promediada a lo largo de la época mientras los pesos aún cambian, mientras que la validación se evalúa al final con toda la
+red encendida. Al reevaluar entrenamiento sin Dropout (\texttt{evaluate}), Keras obtiene 0.9165 frente a 0.8963 en
+validación: una brecha real de apenas 2.0 puntos. Por tanto, \textbf{no hay subajuste} y el \textbf{sobreajuste está
+controlado}; la exactitud de prueba (0.883–0.885) cae $\sim$1.3 puntos por debajo de validación, reflejando el ligero
+optimismo de usar validación para escoger hiperparámetros.
+
+\textbf{Desempeño por clase y errores frecuentes.} Las dos redes alcanzan $\approx$88.5\,\% en prueba (casi 9 veces el
+azar). Como anticipó la EDA, las categorías con silueta única superan F1 de 0.95: \emph{Pantalón} (0.98), \emph{Bolso}
+(0.97), \emph{Sandalia} (0.97), \emph{Botín} (0.95–0.96) y \emph{Zapatilla} (0.95). En el extremo opuesto se concentran las
+cuatro prendas de torso con mangas: \emph{Camisa} (F1 0.703 en ambos), \emph{Suéter} (0.79–0.80), \emph{Abrigo} (0.80) y
+\emph{Camiseta} (0.83). En Keras (1\,172 fallos de 10\,000; Figura~\ref{fig:cm_p3}), las seis confusiones más frecuentes
+pertenecen exclusivamente a ese grupo: \textbf{Suéter $\rightarrow$ Abrigo (133)}, \textbf{Camiseta $\rightarrow$ Camisa
+(123)}, Camisa $\rightarrow$ Abrigo (91), Camisa $\rightarrow$ Camiseta (89), Suéter $\rightarrow$ Camisa (77) y Camisa
+$\rightarrow$ Suéter (72). La inspección visual de los errores (Figura~\ref{fig:errores_p3}) confirma que muchos casos son
+ambiguos a $28 \times 28$ (camisas sin botones distinguibles, botines bajos con forma de zapatilla), frecuentemente con
+confianzas moderadas (45–67\,\%).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/errores_keras.png}
+\vspace{-0.2cm}
+\caption{Primeros 16 errores de clasificación de la DNN de Keras en prueba (clase real, predicha y confianza).}
+\label{fig:errores_p3}
+\end{figure}
+
+\textbf{Influencia de la arquitectura y del Dropout.} Para cuantificar el papel de la capacidad y la regularización se
+entrenaron cinco variantes en Keras con los mismos datos y semilla (Tabla~\ref{tab:arq_p3} y Figura~\ref{fig:arq_p3}),
+midiendo la exactitud de entrenamiento con Dropout apagado para que la brecha sea comparable.
+
+\begin{table}[ht]
+\centering\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}l r ccccc@{}}
+\toprule
+Arquitectura (Keras, 20 épocas) & Parám. & Train* & Val & Brecha & Mín. loss val (ép.) & Loss final \\
+\midrule
+Poco profunda (64), sin Dropout & 50\,890 & 0.9133 & 0.8924 & 0.0209 & 0.3143 (18) & 0.3168 \\
+256–128, sin Dropout & 235\,146 & 0.9268 & 0.8927 & 0.0341 & 0.3075 (7) & 0.3522 \\
+\textbf{256–128, Dropout 0.3 (propuesta)} & 235\,146 & 0.9165 & 0.8963 & \textbf{0.0202} & 0.2909 (16) & 0.2957 \\
+512–256–128, sin Dropout & 567\,434 & 0.9293 & 0.8955 & 0.0338 & 0.3094 (5) & 0.3950 \\
+512–256–128, Dropout 0.3 & 567\,434 & 0.9181 & \textbf{0.8974} & 0.0207 & \textbf{0.2903} (16) & \textbf{0.2935} \\
+\bottomrule
+\end{tabular}
+\caption{Comparación de arquitecturas DNN en Keras (*exactitud de entrenamiento evaluada sin Dropout).}
+\label{tab:arq_p3}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/comparacion_arquitecturas.png}
+\vspace{-0.2cm}
+\caption{Evolución de la pérdida (izquierda) y exactitud (derecha) de validación según la arquitectura y el Dropout.}
+\label{fig:arq_p3}
+\end{figure}
+
+El experimento evidencia tres comportamientos clave: (1) la red poco profunda (64 neuronas) obtiene la peor validación
+(0.8924, pérdida 0.3168), mostrando falta de capacidad (tendencia al subajuste); (2) sin Dropout, las redes medianas y
+grandes sobreajustan pronto —la pérdida de validación toca fondo en las épocas 5–7 y repunta hasta 0.352 y 0.395, con
+brecha de 3.4 puntos—, porque la red se vuelve excesivamente confiada en sus errores aunque la exactitud aparente cambie
+poco; (3) añadir Dropout 0.3 reduce la brecha a 2.0 puntos y mantiene la pérdida de validación en 0.294–0.296. Además,
+multiplicar los parámetros por 2.4 (de 235\,k a 567\,k) apenas mejora la validación en $+0.0011$ (0.8963 $\rightarrow$
+0.8974): al aplanar la imagen se destruye la vecindad espacial de los píxeles, lo que impone a las DNN un techo cercano al
+90\,\% en Fashion-MNIST. La propuesta 256–128 con Dropout logra el mejor compromiso entre precisión y parsimonia.
+
+\textbf{Comparación TensorFlow/Keras vs PyTorch.} Con exactamente 235\,146 parámetros e iguales hiperparámetros, las dos
+librerías convergen al mismo resultado (0.8828 vs 0.8854 en prueba; diferencia despreciable de 0.26 puntos) y coinciden en
+el \textbf{93.92\,\%} de las predicciones —las pequeñas discrepancias provienen de la inicialización de pesos y el orden
+aleatorio de los lotes—. Los tiempos en CPU son similares (42.0 s vs 37.6 s). En términos de ingeniería, Keras resuelve
+modelo y entrenamiento en $\sim$20 líneas (\texttt{Sequential}, \texttt{compile}, \texttt{fit}) gestionando
+automáticamente validación, métricas y Dropout; PyTorch requiere $\sim$70 líneas (\texttt{nn.Module}, bucle manual
+\texttt{zero\_grad}$\rightarrow$\texttt{forward}$\rightarrow$\texttt{backward}$\rightarrow$\texttt{step}, gestión explícita
+de \texttt{train()}/\texttt{eval()} y softmax integrada en \texttt{CrossEntropyLoss}), pero ofrece control total sobre
+cada tensor y gradiente, facilitando la depuración y arquitecturas no estándar.
+
+\section{Conclusiones y mejoras}
+\begin{itemize}
+\item \textbf{Datos y EDA.} Aunque Fashion-MNIST no requiere limpieza (sin faltantes, duplicados ni desbalance), la
+exploración mediante imágenes promedio anticipó con exactitud que las confusiones se concentrarían en el grupo
+camisa/suéter/abrigo/camiseta.
+\item \textbf{Arquitectura y regularización.} La DNN 784–256–128–10 con ReLU y Dropout 0.3 alcanza 88.3–88.5\,\% en prueba
+(F1 macro 0.882–0.885). El Dropout resultó determinante para contener el sobreajuste (reduciendo \texttt{val\_loss} final
+de 0.352 a 0.296), mientras que escalar la red densa a 567\,k parámetros ofrece rendimientos marginales.
+\item \textbf{Frameworks y validación.} Keras y PyTorch alcanzan desempeños equivalentes con filosofías complementarias
+(concisión frente a control explícito). Mantener una división estricta entrenamiento/validación/prueba permitió detectar el
+sobreajuste y seleccionar arquitectura sin contaminar la métrica final, confirmando una brecha de $\sim$1.3 puntos entre
+validación y prueba.
+\item \textbf{Mejoras futuras.} Incorporar \emph{early stopping} con restauración de mejores pesos, \emph{Batch
+Normalization}, aumento de datos (pequeños desplazamientos y volteos horizontales) y, fundamentalmente, migrar a una
+\textbf{red neuronal convolucional (CNN)} que preserve la estructura espacial 2D para superar el umbral del 91–93\,\%.
+\end{itemize}
+
+\end{document}

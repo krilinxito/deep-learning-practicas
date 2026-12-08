@@ -3,7 +3,7 @@ titulo: Pipeline (scikit-learn)
 aliases: [Pipeline, Tubería, Cadena de montaje, make_pipeline]
 tags: [preprocesamiento, herramientas]
 categoria: preprocesamiento
-practicas: [practica2]
+practicas: [practica2, practica7]
 ---
 
 # Pipeline (scikit-learn)
@@ -49,3 +49,4 @@ Práctica 2: X crudo (9 columnas, con texto y NaN) → [[column-transformer]] �
 
 ## Aparece en
 - [[practica2/GUIA_DUMMIES|Práctica 2]] — todo el preprocesamiento + la red en un solo objeto.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — `Pipeline` con `ColumnTransformer(StandardScaler)` + `LogisticRegression` en Adult Census Income.

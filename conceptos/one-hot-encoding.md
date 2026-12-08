@@ -3,7 +3,7 @@ titulo: One-Hot Encoding
 aliases: [One-Hot, Variables dummy, OneHotEncoder, NominalToBinary, Label encoding, Codificación de categorías, to_categorical]
 tags: [preprocesamiento, codificacion]
 categoria: preprocesamiento
-practicas: [practica1, practica2, practica3, practica4, practica5]
+practicas: [practica1, practica2, practica3, practica4, practica5, practica7]
 ---
 
 # One-Hot Encoding
@@ -59,3 +59,4 @@ En clasificación multiclase la **etiqueta** también puede ir en one-hot: la cl
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — one-hot de la **etiqueta** (`keras.utils.to_categorical`) para `categorical_crossentropy`.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — `to_categorical` de las etiquetas solo para Keras.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — comparado con los embeddings: un one-hot de 20 000 palabras sería enorme y sin noción de parecido.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — `OneHotEncoder(handle_unknown="ignore")` en Adult Census Income y posterior suma de valores [[shap]] por atributo original.

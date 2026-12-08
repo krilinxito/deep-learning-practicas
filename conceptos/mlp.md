@@ -3,7 +3,7 @@ titulo: Perceptrón Multicapa (MLP)
 aliases: [MLP, Multilayer Perceptron, Red densa, Fully connected, Feedforward, DNN, Deep Neural Network, Red neuronal profunda, Dense, nn.Linear]
 tags: [deep-learning, arquitecturas]
 categoria: deep-learning
-practicas: [practica1, practica2, practica3, practica4]
+practicas: [practica1, practica2, practica3, practica4, practica7]
 ---
 
 # Perceptrón Multicapa (MLP)
@@ -55,3 +55,4 @@ cerca del 90 % → [[cnn]].
 - [[practica2/GUIA_DUMMIES|Práctica 2]] — `MLPClassifier(hidden_layer_sizes=(50, 25))` entrenado y optimizado.
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — DNN 784 → 256 → 128 → 10 (235 146 parámetros) en Keras y PyTorch.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — la DNN densa sobre CIFAR-10 aplanado se queda en 41.5 % (subajuste) frente a 74 % de la CNN.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — línea base 3 072 → 512 → 256 → 10 sobre CIFAR-10 aplanado, comparada con la CNN explicable.

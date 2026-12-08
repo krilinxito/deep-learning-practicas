@@ -3,7 +3,7 @@ titulo: Dropout
 aliases: [Dropout, Abandono, Desactivación aleatoria, layers.Dropout, nn.Dropout, tasa de dropout]
 tags: [deep-learning, regularizacion]
 categoria: deep-learning
-practicas: [practica3, practica4, practica5, practica6]
+practicas: [practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Dropout
@@ -57,3 +57,4 @@ final.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — 0.25 tras cada bloque convolucional y 0.5 en la densa; sin Dropout la brecha en CIFAR-10 sube de 5.9 a 15.6 puntos.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — 0.3 sobre el último estado de la capa recurrente.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — dropout 0.1 dentro de los bloques Transformer y 0.3 en la BiLSTM.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — `Dropout(0.3)` en el MLP y antes de la capa final de la CNN (CIFAR-10), y en la BiLSTM con atención (ECG5000); desactivado con `eval()` al calcular explicaciones.

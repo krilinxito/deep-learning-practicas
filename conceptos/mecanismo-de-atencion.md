@@ -3,7 +3,7 @@ titulo: Mecanismo de atención
 aliases: [Atención, Attention, Atención de Bahdanau, Atención aditiva, Atención de Luong, Vector de contexto, Atención cruzada, Cross-attention, Mapa de atención]
 tags: [deep-learning, arquitecturas, secuencias]
 categoria: deep-learning
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # Mecanismo de atención
@@ -36,3 +36,4 @@ Práctica 6: agregar atención Bahdanau al Seq2Seq (+4 % de parámetros) subió 
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — atención Bahdanau en el Seq2Seq (calculada con la salida de la GRU, al estilo Luong) y mapas de atención.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — capa de atención temporal sobre la BiLSTM en ECG5000 y atención de BERT en PubMed 20k RCT, contrastadas con [[gradientes-integrados]], [[attention-rollout]] y [[lime]] en la prueba de borrado.

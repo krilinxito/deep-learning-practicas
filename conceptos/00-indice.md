@@ -26,7 +26,15 @@ categoria: meta
 - [[metricas-de-clasificacion|Métricas de clasificación]]
 - [[matriz-de-confusion|Matriz de confusión]]
 - [[metricas-de-regresion|Métricas de regresión (RMSE, MAE)]]
+- [[roc-auc|ROC-AUC (curva ROC y área bajo la curva)]]
 - [[bleu|BLEU y chrF (traducción)]]
+- [[arbol-de-decision|Árbol de decisión]]
+- [[random-forest|Random Forest]]
+- [[xgboost|XGBoost (Gradient Boosting)]]
+- [[explicabilidad|Explicabilidad de la IA (XAI) y fidelidad]]
+- [[lime|LIME (explicaciones locales agnósticas)]]
+- [[shap|SHAP (valores de Shapley y TreeSHAP)]]
+- [[sesgo-y-equidad|Sesgo, equidad y variables proxy]]
 
 ## Estadística
 - [[media|Media]]
@@ -52,6 +60,7 @@ categoria: meta
 - [[padding-de-secuencias|Padding y truncado de secuencias]]
 - [[mfcc|Audio como datos y MFCC]]
 - [[tokenizacion-subword|Tokenización subword (BPE, WordPiece)]]
+- [[tf-idf|TF-IDF (vectorización de texto)]]
 - [[column-transformer|ColumnTransformer]]
 
 ## Deep Learning
@@ -89,8 +98,12 @@ categoria: meta
 - [[codificacion-posicional|Codificación posicional]]
 - [[mascaras-de-atencion|Máscaras de atención (relleno y causal)]]
 - [[layer-norm-y-residuales|Conexiones residuales y LayerNorm]]
+- [[batch-normalization|Batch Normalization]]
 - [[fine-tuning|Fine-tuning de modelos preentrenados]]
 - [[inferencia-textual|Inferencia textual (NLI) y sesgo de anotación]]
+- [[grad-cam|Grad-CAM (mapas de activación por gradiente)]]
+- [[gradientes-integrados|Gradientes integrados]]
+- [[attention-rollout|Attention Rollout]]
 
 ## Herramientas
 - [[weka|Weka]]
@@ -99,9 +112,10 @@ categoria: meta
 - [[orden-de-ejes-nchw-nhwc|Orden de ejes NHWC / NCHW]]
 
 ## Prácticas
-- [[practica1/GUIA_DUMMIES|Práctica 1 — Exploración y preprocesamiento (Pokémon)]]
-- [[practica2/GUIA_DUMMIES|Práctica 2 — Pipelines, validación cruzada y MLPClassifier (Pokémon)]]
-- [[practica3/GUIA_DUMMIES|Práctica 3 — DNN con TensorFlow y PyTorch (Fashion-MNIST)]]
-- [[practica4/GUIA_DUMMIES|Práctica 4 — CNN con TensorFlow y PyTorch (CIFAR-10 y SVHN)]]
-- [[practica5/GUIA_DUMMIES|Práctica 5 — RNN, LSTM y GRU (Jena, IMDB, ICBHI)]]
-- [[practica6/GUIA_DUMMIES|Práctica 6 — Seq2Seq y Transformers (Tatoeba en→es, SNLI)]]
+- [[practica1/GUIA_DUMMIES|Práctica 1 — Exploración y preprocesamiento (Pokémon)]] · [[practica1/GUIA_CODIGO|Código línea por línea]]
+- [[practica2/GUIA_DUMMIES|Práctica 2 — Pipelines, validación cruzada y MLPClassifier (Pokémon)]] · [[practica2/GUIA_CODIGO|Código línea por línea]]
+- [[practica3/GUIA_DUMMIES|Práctica 3 — DNN con TensorFlow y PyTorch (Fashion-MNIST)]] · [[practica3/GUIA_CODIGO|Código línea por línea]]
+- [[practica4/GUIA_DUMMIES|Práctica 4 — CNN con TensorFlow y PyTorch (CIFAR-10 y SVHN)]] · [[practica4/GUIA_CODIGO|Código línea por línea]]
+- [[practica5/GUIA_DUMMIES|Práctica 5 — RNN, LSTM y GRU (Jena, IMDB, ICBHI)]] · [[practica5/GUIA_CODIGO|Código línea por línea]]
+- [[practica6/GUIA_DUMMIES|Práctica 6 — Seq2Seq y Transformers (Tatoeba en→es, SNLI)]] · [[practica6/GUIA_CODIGO|Código línea por línea]]
+- [[practica7/GUIA_DUMMIES|Práctica 7 — Explicabilidad de la IA en 4 dominios (CIFAR-10, ECG5000, PubMed, Adult)]] · [[practica7/GUIA_CODIGO|Código línea por línea]]

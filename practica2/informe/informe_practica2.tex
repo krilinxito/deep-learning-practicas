@@ -1,0 +1,241 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 2 — Pipelines, Validación Cruzada y Red Neuronal (\texttt{MLPClassifier})}\\[2pt]
+\large Clasificación automatizada de Pokémon legendarios con scikit-learn}
+\author{Maximiliano Gomez Mallo}
+\date{22 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook local:} \texttt{practica2\_pokemon.ipynb} \quad|\quad
+\textbf{Dataset (Kaggle):} \url{https://www.kaggle.com/datasets/abcsds/pokemon}
+\end{center}
+
+\section{Planteamiento y exploración inicial}
+Se reutilizó el dataset \textbf{Pokémon with Stats} de la Práctica 1 (800 registros, 12 columnas) con el objetivo de
+automatizar el preprocesamiento y evaluar un perceptrón multicapa (\texttt{MLPClassifier}) de forma reproducible y sin fuga de
+información. La exploración inicial confirmó la estructura de los datos: seis estadísticas numéricas (\texttt{HP},
+\texttt{Attack}, \texttt{Defense}, \texttt{SpAtk}, \texttt{SpDef}, \texttt{Speed}), tres variables categóricas
+(\texttt{Type1}, \texttt{Type2}, \texttt{Generation}), dos identificadores descartados (\texttt{Num}, \texttt{Name}) y la
+etiqueta binaria \texttt{Legendary}.
+
+Dos hallazgos condicionan todo el diseño experimental:
+\begin{itemize}
+\item \textbf{Faltantes y extremos reales.} Solo \texttt{Type2} presenta valores nulos (386 de 800, 48.25\,\%), con carácter
+estructural (especies de un único tipo), por lo que se imputan con la constante \texttt{"None"}. Los valores atípicos bajo la
+regla $1.5\times\text{IQR}$ (19 en \texttt{HP}, 13 en \texttt{Defense}, 10 en \texttt{SpAtk}, 7 en \texttt{Attack} y
+\texttt{SpDef}, 2 en \texttt{Speed}) representan especies válidas —muchas de ellas legendarias o formas Mega— y se conservan.
+\item \textbf{Fuerte desbalance de clases.} Hay \textbf{735 no legendarios (91.88\,\%)} frente a \textbf{65 legendarios
+(8.12\,\%)}. Un clasificador trivial que prediga siempre ``no legendario'' alcanza 91.88\,\% de exactitud sin aprender nada.
+Por ello, todas las particiones son \textbf{estratificadas} y la evaluación se centra en \textbf{precisión, recall y F1} de
+la clase minoritaria (usando F1 como criterio de selección de hiperparámetros).
+\end{itemize}
+
+Se construyó la matriz de características $X$ con 9 columnas (las 6 numéricas y las 3 categóricas, tratando
+\texttt{Generation} como nominal) y el vector objetivo $y \in \{0,1\}^{800}$. Toda la experimentación fija
+\texttt{random\_state=42} para reproducibilidad exacta.
+
+\section{Arquitectura del Pipeline sin fuga de datos}
+En lugar de transformar el dataset manualmente como en la Práctica 1, todo el flujo se encapsuló en un único objeto
+\texttt{Pipeline} apoyado en \texttt{ColumnTransformer}:
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l p{2.7cm} p{4.6cm} X@{}}
+\toprule
+Paso & Columnas & Transformador / estimador & Función en el flujo \\
+\midrule
+Rama numérica & \texttt{HP}\ldots\texttt{Speed} (6) & \texttt{StandardScaler()} & Centra en $\mu=0$, $\sigma=1$; evita que escalas 5--255 dominen sobre columnas 0/1. \\
+\multirow{2}{*}{Rama categórica} & \multirow{2}{2.7cm}{\texttt{Type1}, \texttt{Type2}, \texttt{Generation} (3)} & \texttt{SimpleImputer} (\texttt{"constant"}, \texttt{"None"}) & Reemplaza los nulos estructurales de \texttt{Type2}. \\
+& & \texttt{OneHotEncoder} (\texttt{handle\_unknown="ignore"}) & Genera 43 columnas binarias; tolera categorías no vistas en validación/prueba. \\
+Clasificador & 49 entradas procesadas & \texttt{MLPClassifier((50, 25), relu, adam)} & Red base con dos capas ocultas (50 y 25 neuronas), \texttt{max\_iter=500}. \\
+\bottomrule
+\end{tabularx}
+\caption{Estructura del \texttt{Pipeline} completo (\texttt{ColumnTransformer} + \texttt{MLPClassifier}).}
+\end{table}
+
+Al invocar \texttt{fit} sobre una partición (sea en \texttt{train\_test\_split} o en cada pliegue de validación cruzada), las
+medias, desviaciones y categorías del preprocesador se aprenden \textbf{exclusivamente con los datos de entrenamiento} de esa
+partición y se aplican sin reajustar sobre validación o prueba. Así se garantiza la ausencia automática de \emph{data leakage}.
+A la salida del \texttt{ColumnTransformer}, las 9 columnas originales se expanden a \textbf{49 entradas numéricas} (6
+estandarizadas + 43 One-Hot). Los datos se dividieron en 80\,\% entrenamiento (640 filas, 52 legendarios) y 20\,\% prueba
+(160 filas, 13 legendarios), preservando exactamente el 8.12\,\% de positivos en ambos subconjuntos.
+
+\section{Validación simple, validación cruzada e impacto del preprocesamiento}
+\textbf{Evaluación inicial (partición simple).} El pipeline base convergió en 157 iteraciones con \textbf{accuracy de
+entrenamiento = 1.000} y \textbf{accuracy de prueba = 0.925}, apenas por encima del 0.919 trivial. En la clase legendaria
+obtuvo precisión 0.55, recall 0.46 y \textbf{F1 = 0.50} (detectó 6 de 13 legendarios, con 7 falsos negativos y 5 falsos
+positivos). La brecha entre el 100\,\% en entrenamiento y el desempeño en prueba anticipa \textbf{sobreajuste}, y contar solo
+con 13 positivos en prueba vuelve inestable una sola partición.
+
+\textbf{Validación cruzada estratificada.} Se aplicó \texttt{StratifiedKFold} (5 pliegues, \texttt{shuffle=True},
+\texttt{random\_state=42}) sobre el conjunto de entrenamiento (640 filas, $\approx 10$ legendarios por pliegue). El accuracy
+por pliegue fue muy estable (\texttt{[0.969, 0.953, 0.945, 0.953, 0.953]}, media $\mathbf{0.955 \pm 0.008}$), pero el F1 de la
+clase legendaria osciló notablemente (\texttt{[0.750, 0.700, 0.588, 0.727, 0.727]}, media $\mathbf{0.699 \pm 0.057}$): acertar
+o fallar un único legendario desplaza varios puntos la métrica, una variabilidad invisible en un único \emph{train/test}.
+
+\textbf{Ablación del preprocesamiento.} Para medir cuánto aporta cada etapa se compararon tres variantes bajo los mismos 5
+pliegues estratificados (tabla~\ref{tab:ablacion}). Eliminar \texttt{StandardScaler} (\texttt{passthrough}) desploma el F1
+medio de \textbf{0.699 a 0.435} y casi triplica la desviación estándar (0.057 a 0.158). La curva de pérdida explica el motivo:
+sin escalado, las entradas de orden $10^2$ mezcladas con columnas 0/1 producen un descenso ruidoso que arranca en
+$\approx 1.8$ (frente a $\approx 0.7$ escalado), se estanca cerca de $0.1$ y detiene el optimizador Adam en la época 132 por
+falta de mejora; con escalado la pérdida desciende de forma suave y monótona hasta las 157 épocas. Eliminar las variables
+categóricas reduce el F1 a \textbf{0.629 $\pm$ 0.114}, demostrando que los tipos y la generación aportan señal real (p.\,ej.,
+37.5\,\% de los \texttt{Dragon} y 24.6\,\% de los \texttt{Psychic} son legendarios frente al 8.1\,\% global).
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}l cc c@{}}
+\toprule
+Variante del pipeline (arquitectura base \texttt{(50, 25)}) & F1 medio (CV 5 pliegues) & Desv. estándar & Épocas (train) \\
+\midrule
+\textbf{Completo (StandardScaler + OneHotEncoder)} & \textbf{0.699} & \textbf{0.057} & 157 \\
+Sin categóricas (solo 6 numéricas escaladas) & 0.629 & 0.114 & — \\
+Sin escalar (numéricas crudas + OneHotEncoder) & 0.435 & 0.158 & 132 \\
+\bottomrule
+\end{tabular}
+\caption{Impacto del preprocesamiento sobre el F1 de legendarios en validación cruzada estratificada.}
+\label{tab:ablacion}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[c]{0.50\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/validacion_cruzada_base.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.48\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/impacto_preprocesamiento.png}
+\end{minipage}
+\vspace{-0.2cm}
+\caption{Izquierda: accuracy vs F1 de legendarios en los 5 pliegues del modelo base. Derecha: distribución de F1 en validación cruzada según el preprocesamiento.}
+\end{figure}
+
+\section{Búsqueda de hiperparámetros (\texttt{GridSearchCV}) y resultados en prueba}
+Se ejecutó \texttt{GridSearchCV} sobre el pipeline completo con los mismos 5 pliegues estratificados, evaluando \textbf{24
+combinaciones} (120 entrenamientos) optimizando \texttt{f1} con \texttt{return\_train\_score=True}: capas ocultas
+\texttt{hidden\_layer\_sizes} $\in \{(10,), (25,), (50,25), (100,50)\}$, tasa inicial \texttt{learning\_rate\_init}
+$\in \{0.001, 0.01\}$ y regularización L2 \texttt{alpha} $\in \{0.0001, 0.01, 1.0\}$.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}c l ccc@{}}
+\toprule
+Ranking & Configuración (\texttt{capas | lr | alpha}) & F1 train (media) & F1 val. (media) & Desv. val. \\
+\midrule
+\textbf{1} & \textbf{\texttt{(25,) | lr=0.001 | alpha=0.01}} & \textbf{0.998} & \textbf{0.760} & \textbf{0.036} \\
+2 & \texttt{(10,) | lr=0.01 | alpha=0.0001} & 1.000 & 0.751 & 0.048 \\
+3 & \texttt{(50, 25) | lr=0.001 | alpha=1.0} & 0.998 & 0.748 & 0.051 \\
+4 & \texttt{(25,) | lr=0.001 | alpha=0.0001} & 1.000 & 0.747 & 0.043 \\
+5 & \texttt{(100, 50) | lr=0.001 | alpha=1.0} & 0.995 & 0.734 & 0.051 \\
+\midrule
+17 (base) & \texttt{(50, 25) | lr=0.001 | alpha=0.0001} & 1.000 & 0.699 & 0.057 \\
+23 & \texttt{(25,) | lr=0.001 | alpha=1.0} & 0.910 & 0.666 & 0.108 \\
+24 (peor) & \texttt{(10,) | lr=0.001 | alpha=1.0} & 0.865 & 0.633 & 0.074 \\
+\bottomrule
+\end{tabular}
+\caption{Selección de resultados de \texttt{GridSearchCV} (top 5, modelo base y casos de subajuste).}
+\end{table}
+
+\textbf{Lectura de \texttt{GridSearchCV} (sobreajuste vs subajuste).} La mejor configuración fue una red más compacta de una
+sola capa oculta —\texttt{(25,)}, \texttt{lr=0.001}, \texttt{alpha=0.01}— con \textbf{F1 = 0.760 $\pm$ 0.036}, ganando $+6.1$
+puntos y reduciendo la varianza respecto a la arquitectura base \texttt{(50, 25)} ($0.699 \pm 0.057$). Dos patrones destacan
+en la figura~\ref{fig:grid}: (i) las diferencias entre las cinco mejores combinaciones (0.734--0.760) son menores que su
+desviación estándar ($\approx 0.04$--$0.05$), por lo que con 52 legendarios en entrenamiento resultan estadísticamente
+cercanas; y (ii) casi todas las redes alcanzan F1 $\approx 1.0$ en entrenamiento frente a 0.63--0.76 en validación
+(\textbf{sobreajuste}), ya que incluso redes medianas memorizan 640 filas. Las redes grandes \texttt{(100, 50)} no aportan
+mejora, mientras que combinar poca capacidad con regularización fuerte (\texttt{alpha=1.0} en \texttt{(10,)} o \texttt{(25,)}
+con \texttt{lr=0.001}) reduce el entrenamiento a 0.865--0.910 y hunde la validación a 0.633--0.666, evidenciando el paso al
+\textbf{subajuste}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.76\textwidth]{figuras/gridsearch_resultados.png}
+\vspace{-0.25cm}
+\caption{Comparación de F1 en entrenamiento (puntos) y validación cruzada (barras, media $\pm$ DE) para las 24 combinaciones de \texttt{GridSearchCV}.}
+\label{fig:grid}
+\end{figure}
+
+\textbf{Evaluación final en prueba y análisis de errores.} La tabla~\ref{tab:test} compara el modelo base y el mejor estimador
+de \texttt{GridSearchCV} sobre el conjunto de prueba intacto ($N=160$, 147 no legendarios y 13 legendarios). El modelo
+optimizado mejora ligeramente la exactitud (0.925 $\rightarrow$ 0.931) y la precisión de legendarios (0.55 $\rightarrow$ 0.60,
+bajando los falsos positivos de 5 a 4), con F1 de prueba 0.52 (143 TN, 4 FP, 7 FN, 6 TP). El F1 en prueba es inferior al de
+validación cruzada porque, con apenas 13 legendarios, cada falso negativo cuesta casi 8 puntos de recall; el promedio en 5
+pliegues ($0.760 \pm 0.036$) constituye una estimación más fiable.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}l ccccc c@{}}
+\toprule
+Modelo & Acc. train & Acc. prueba & Prec. (leg.) & Recall (leg.) & F1 prueba & F1 CV (5 pliegues) \\
+\midrule
+Base \texttt{(50, 25)} & 1.000 & 0.925 & 0.55 & 0.46 & 0.50 & $0.699 \pm 0.057$ \\
+\textbf{Mejor \texttt{(25,)} (\texttt{alpha=0.01})} & 1.000 & \textbf{0.931} & \textbf{0.60} & 0.46 & \textbf{0.52} & $\mathbf{0.760 \pm 0.036}$ \\
+\bottomrule
+\end{tabular}
+\caption{Comparación del modelo base y el modelo optimizado en el conjunto de prueba y en validación cruzada.}
+\label{tab:test}
+\end{table}
+
+La inspección cualitativa de los errores en prueba revela un factor clave del dataset: los \textbf{7 falsos negativos}
+(\emph{Moltres, Cobalion, Articuno, Regirock, Zygarde 50\% Forme, Darkrai, Diancie}) se ubican exactamente en la frontera
+inferior de los legendarios (suma de estadísticas 580--600), mientras que los \textbf{4 falsos positivos} (\emph{Mew, Manaphy,
+Cresselia, Mega Gardevoir}) suman 600--618 y tres de ellos son criaturas míticas/legendarias en los juegos originales que el
+CSV etiqueta como \texttt{False}. Así, una parte relevante del error residual se debe a \textbf{ruido en la etiqueta} y no al
+diseño del pipeline.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[c]{0.52\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/curva_perdida.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.46\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/matriz_confusion_mejor.png}
+\end{minipage}
+\vspace{-0.2cm}
+\caption{Izquierda: curva de pérdida de \texttt{MLPClassifier} con \texttt{StandardScaler} frente a entradas sin escalar. Derecha: matriz de confusión en prueba del mejor modelo (143 TN, 4 FP, 7 FN, 6 TP).}
+\end{figure}
+
+\section{Conclusiones y mejoras}
+\begin{itemize}
+\item \textbf{Importancia del preprocesamiento en Deep Learning.} Fue el factor decisivo del experimento: escalar con
+\texttt{StandardScaler} elevó el F1 medio de 0.435 a 0.699 y estabilizó la curva de pérdida, y codificar tipos y generación con
+\texttt{OneHotEncoder} sumó otros $+7$ puntos sobre las estadísticas solas. Ajustar hiperparámetros añadió $+6.1$ puntos
+adicionales, confirmando que ningún ajuste de arquitectura compensa una preparación deficiente.
+\item \textbf{Utilidad de los pipelines.} Combinar \texttt{Pipeline} y \texttt{ColumnTransformer} unifica imputación, escalado,
+codificación y red en un solo estimador reproducible, compatible directamente con \texttt{cross\_val\_score} y
+\texttt{GridSearchCV}, y elimina de forma automática la fuga de información en cada pliegue.
+\item \textbf{Valor de la validación cruzada.} En un problema desbalanceado y pequeño, una única partición (13 positivos,
+F1 = 0.50--0.52) resulta frágil. La validación cruzada estratificada aportó media y desviación estándar fiables, expuso la
+diferencia entre exactitud aparente (0.955) y F1 real (0.699--0.760), y permitió diagnosticar sobreajuste frente a subajuste.
+\item \textbf{Limitaciones y mejoras.} Con 800 filas y 65 legendarios la red sobreajusta y el ruido de etiqueta en especies
+míticas acota el techo alcanzable. Mejoras futuras: ajuste del umbral de decisión para elevar el recall, técnicas de manejo de
+desbalance (sobremuestreo SMOTE dentro del pipeline o pesos de clase), \emph{early stopping} y comparación frente a modelos
+tabulares clásicos (regresión logística regularizada o árboles).
+\end{itemize}
+
+\end{document}

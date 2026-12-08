@@ -3,7 +3,7 @@ titulo: ColumnTransformer
 aliases: [ColumnTransformer, Transformador por columnas, passthrough, remainder]
 tags: [preprocesamiento, herramientas]
 categoria: preprocesamiento
-practicas: [practica2]
+practicas: [practica2, practica7]
 ---
 
 # ColumnTransformer
@@ -42,3 +42,4 @@ Práctica 2: 6 numéricas → [[estandarizacion-z-score|StandardScaler]] (6 colu
 
 ## Aparece en
 - [[practica2/GUIA_DUMMIES|Práctica 2]] — numéricas y categóricas procesadas por separado.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — numéricas en `"passthrough"` y categóricas con `OneHotEncoder` para árboles/XGBoost en Adult, más `StandardScaler` solo sobre las numéricas para la regresión logística.

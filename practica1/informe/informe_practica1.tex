@@ -1,0 +1,232 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=black]{hyperref}
+\usepackage{enumitem}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\title{\vspace{-1.2cm}\textbf{Práctica 1 — Exploración y Preprocesamiento de Datos para Deep Learning}\\[2pt]
+\large Análisis del dataset Pokémon e implementación en Python nativo, scikit-learn y Weka}
+\author{Maximiliano Gomez Mallo}
+\date{19 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\begin{center}
+\small\textbf{Notebook local:} \texttt{practica1\_pokemon.ipynb} \quad|\quad
+\textbf{Dataset (Kaggle):} \url{https://www.kaggle.com/datasets/abcsds/pokemon}
+\end{center}
+
+\section{Selección del dataset y tipo de aprendizaje}
+Se seleccionó el dataset \textbf{Pokémon with Stats} (versión modificada del repositorio \emph{Exploring-Data} basada en el
+conjunto público de Kaggle \texttt{abcsds/pokemon}), que reúne \textbf{800 registros} correspondientes a Pokémon de las
+generaciones 1 a 6 —incluidas formas Mega y alternativas— descritos mediante \textbf{12 columnas}: dos identificadores, dos
+tipos elementales, seis estadísticas base de combate, la generación de aparición y un indicador de estatus legendario.
+Respecto al archivo original de Kaggle, los nombres de columna fueron estandarizados (\texttt{\#}$\rightarrow$\texttt{Num},
+\texttt{Sp. Atk}$\rightarrow$\texttt{SpAtk}) y se eliminó la columna \texttt{Total} (suma exacta de las seis estadísticas).
+
+\textbf{Justificación de la elección.} Es un conjunto \emph{tabular mixto} que combina variables numéricas enteras,
+categóricas nominales, un booleano y valores faltantes, lo cual exige aplicar distintas técnicas de preparación. Además
+presenta una etiqueta natural (\texttt{Legendary}) y un \textbf{desbalance real} ($\approx$ 8.1\,\% de positivos). Desde la
+perspectiva de Deep Learning, un perceptrón multicapa (MLP) puede modelar combinaciones no lineales entre estadísticas y
+tipos, y el dominio admite extenderse a modelos multimodales (CNN sobre \emph{sprites} + MLP tabular). Como limitación
+honesta, 800 muestras constituyen un volumen pequeño para redes profundas —en tablas de este tamaño los modelos clásicos
+suelen igualar o superar a una red—, pero el conjunto resulta idóneo para ejercitar el flujo completo de preprocesamiento
+requerido por una red neuronal.
+
+\textbf{Tipo de aprendizaje: supervisado $\rightarrow$ clasificación binaria.} El dataset incluye la etiqueta objetivo
+\texttt{Legendary} (\texttt{False}/\texttt{True}) para cada fila, de modo que el modelo aprende a partir de ejemplos
+etiquetados. Se trata de \emph{clasificación} (y no regresión) porque se predice una categoría discreta, y \emph{binaria} al
+existir únicamente dos clases. Un enfoque no supervisado (p.\,ej. \emph{clustering} por perfil de combate) sería factible solo
+como análisis exploratorio complementario, ya que descartaría una etiqueta disponible que responde a una pregunta concreta del
+dominio.
+
+\section{Exploración estadística y descripción técnica de las variables}
+Las seis estadísticas (\texttt{HP}, \texttt{Attack}, \texttt{Defense}, \texttt{SpAtk}, \texttt{SpDef}, \texttt{Speed}) son
+\emph{estadísticas base} adimensionales fijadas por los diseñadores del juego y recopiladas desde bases de datos de la Pokédex
+(Bulbapedia/Serebii). Cada valor se almacena en 1 byte, por lo que su rango teórico válido es \textbf{1--255}. En combate, la
+estadística efectiva depende del nivel y de parámetros internos según
+$\text{Stat} = \lfloor((2\cdot\text{Base} + IV + EV/4)\cdot\text{Nivel})/100\rfloor + 5$ (para \texttt{HP} se suma
+$\text{Nivel}+10$). Como umbrales de referencia del dominio (\emph{Base Stat Total}, suma de las 6 estadísticas), las especies
+no evolucionadas se ubican en 200--350, las completamente evolucionadas en 450--540 y los legendarios en \textbf{580--680}: en
+este dataset ningún legendario baja de 580, mientras que los casos de 600 no legendarios corresponden a
+\emph{pseudo-legendarios} o formas Mega.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+Columna & Tipo & Rango / cardinalidad & Descripción técnica e interpretación de extremos \\
+\midrule
+\texttt{Num} & Entero (ID) & 1--721 (79 repetidos) & Número de Pokédex Nacional; no es único porque formas Mega/alternativas comparten índice (p.\,ej. \texttt{Num=3}: Venusaur y Mega Venusaur). Sin poder predictivo. \\
+\texttt{Name} & Texto (ID) & 800 únicos & Nombre de la especie (formas Mega concatenadas por \emph{scraping}). Identificador puro. \\
+\texttt{Type1} & Cat. nominal & 18 valores (0\,\% NA) & Tipo elemental primario. Más frecuentes: Water (112), Normal (98); menos frecuente: Flying (4). \\
+\texttt{Type2} & Cat. nominal & 18 valores (48.25\,\% NA) & Tipo secundario. 386 faltantes \emph{estructurales}: indican un Pokémon de un solo tipo, no un error. \\
+\texttt{HP} & Entero & 1--255 ($\mu=69.3$) & Puntos de salud. Extremos válidos: Shedinja (1, diseño especial) y Blissey (255, tanque). Mayor asimetría (1.57). \\
+\texttt{Attack} & Entero & 5--190 ($\mu=79.0$) & Daño físico. Mín.: Chansey (5, apoyo); máx.: Mega Mewtwo X (190). \\
+\texttt{Defense} & Entero & 5--230 ($\mu=73.8$) & Resistencia física. Mín.: Chansey (5); máx.: Mega Steelix / Shuckle (230, tanques). \\
+\texttt{SpAtk} & Entero & 10--194 ($\mu=72.8$) & Daño especial. Mín.: Shuckle (10); máx.: Mega Mewtwo Y (194). \\
+\texttt{SpDef} & Entero & 20--230 ($\mu=71.9$) & Resistencia especial. Mín.: Caterpie (20); máx.: Shuckle (230). \\
+\texttt{Speed} & Entero & 5--180 ($\mu=68.3$) & Orden de turno. Mín.: Shuckle (5); máx.: Deoxys Speed Forme (180). Variable más simétrica (0.36). \\
+\texttt{Generation} & Entero (cat.) & 1--6 & Generación de debut (1996--2013). Sin significado ordinal aritmético: se trata como categórica nominal. \\
+\texttt{Legendary} & Booleano & False (735) / True (65) & \textbf{Etiqueta objetivo.} Fuerte desbalance: 91.88\,\% no legendarios frente a 8.12\,\% legendarios. \\
+\bottomrule
+\end{tabularx}
+\caption{Caracterización técnica de las 12 columnas del dataset \texttt{PokemonData.csv} ($N=800$).}
+\end{table}
+
+\textbf{Resumen estadístico, outliers, correlación y candidatas a clase.} La tabla~\ref{tab:eda_num} resume los estadísticos
+descriptivos, el conteo de valores atípicos bajo la regla $1.5\times\text{IQR}$, la asimetría y la separación de medias por
+clase. Todos los outliers detectados (19 en \texttt{HP}, 13 en \texttt{Defense}, 10 en \texttt{SpAtk}, 7 en \texttt{Attack} y
+\texttt{SpDef}, 2 en \texttt{Speed}) corresponden a especies reales y en buena medida a legendarios o formas Mega; eliminarlos
+destruiría información de la clase minoritaria, por lo que \textbf{se conservan}. Los legendarios superan de forma marcada a
+los no legendarios en las seis estadísticas (entre $+25.5$ y $+53.7$ puntos en promedio), confirmando señal discriminativa.
+Asimismo, todas las correlaciones de Pearson son positivas y moderadas (entre 0.02 en \texttt{Defense}--\texttt{Speed} y 0.51
+en \texttt{Defense}--\texttt{SpDef} y \texttt{SpAtk}--\texttt{SpDef}; ninguna supera 0.90), de modo que no existe
+multicolinealidad redundante que obligue a descartar variables numéricas.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}l rrrrrr rr@{}}
+\toprule
+Estadística & Media & DE ($n$) & Mediana & Rango & Outliers IQR & Asimetría & Media No leg. & Media Leg. \\
+\midrule
+\texttt{HP}      & 69.26 & 25.52 & 65.0 & 1--255   & 19 & 1.57 & 67.2 &  92.7 \\
+\texttt{Attack}  & 79.00 & 32.44 & 75.0 & 5--190   &  7 & 0.55 & 75.7 & 116.7 \\
+\texttt{Defense} & 73.84 & 31.16 & 70.0 & 5--230   & 13 & 1.16 & 71.6 &  99.7 \\
+\texttt{SpAtk}   & 72.82 & 32.70 & 65.0 & 10--194  & 10 & 0.74 & 68.5 & 122.2 \\
+\texttt{SpDef}   & 71.90 & 27.81 & 70.0 & 20--230  &  7 & 0.85 & 68.9 & 105.9 \\
+\texttt{Speed}   & 68.28 & 29.04 & 65.0 & 5--180   &  2 & 0.36 & 65.5 & 100.2 \\
+\bottomrule
+\end{tabular}
+\caption{Resumen estadístico, outliers ($1.5\times\text{IQR}$), asimetría y medias según clase \texttt{Legendary}.}
+\label{tab:eda_num}
+\end{table}
+
+Respecto a \textbf{candidatas a etiqueta}, se eligió \texttt{Legendary} por responder a la pregunta más natural del dominio y
+presentar fuerte señal en las estadísticas. Se descartaron \texttt{Type1} (18 clases con minorías de apenas 4 ejemplos como
+Flying y baja separabilidad puramente numérica), \texttt{Generation} (6 clases sin patrón consistente respecto a estadísticas)
+y la regresión sobre una estadística individual por ser menos informativa.
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}[c]{0.41\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/distribucion_clase.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.55\textwidth}
+\centering
+\includegraphics[width=\textwidth]{figuras/correlacion.png}
+\end{minipage}
+\vspace{-0.2cm}
+\caption{Izquierda: desbalance de la clase \texttt{Legendary} (735 vs 65). Derecha: matriz de correlación de Pearson entre las seis estadísticas base.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\textwidth]{figuras/boxplot_estadisticas.png}
+\vspace{-0.25cm}
+\caption{Diagramas de caja de las estadísticas base: escalas heterogéneas y extremos superiores válidos (legendarios y tanques).}
+\end{figure}
+
+\section{Decisiones de preprocesamiento}
+Con base en la exploración se definieron \textbf{cuatro técnicas} de preprocesamiento orientadas a alimentar una red neuronal
+(que exige entradas numéricas, sin valores nulos y en escalas comparables):
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{2.7cm} p{2.6cm} p{3.6cm} X@{}}
+\toprule
+Técnica & Columnas & Evidencia & Justificación \\
+\midrule
+1. Eliminación de IDs & \texttt{Num}, \texttt{Name} & 800 nombres únicos; \texttt{Num} sigue el orden de Pokédex & Impide memorización por fila (sobreajuste) y evita fuga indirecta por numeración de generación. \\
+2. Imputación constante & \texttt{Type2} & 386 nulos (48.25\,\%), faltante estructural & Sustituir por \texttt{"None"} elimina \texttt{NaN} preservando ``un solo tipo''; usar la moda inventaría un tipo falso en 386 filas. \\
+3. One-Hot y binarización & \texttt{Type1}, \texttt{Type2}, \texttt{Generation}; \texttt{Legendary} & 18, 19 y 6 categorías nominales; clase booleana & Crea 43 columnas binarias (0/1) sin orden artificial entre categorías; \texttt{Legendary} pasa a 0/1 para salidas probabilísticas. \\
+4. Estandarización Z-score & \texttt{HP}\ldots\texttt{Speed} & Rango 1--255, DE 25.5--32.7 frente a binarias 0/1 & Centra cada variable en $\mu=0$, $\sigma=1$ ($z=(x-\mu)/\sigma$), estabilizando el gradiente. Se prefiere a Min-Max porque los outliers reales (Blissey $z\approx 7.3$) no comprimen al resto. \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen de las cuatro técnicas de preprocesamiento aplicadas.}
+\end{table}
+
+\textbf{Prevención de fuga de información y desbalance.} Para comparar las tres herramientas sobre una misma matriz se aplicó
+el flujo al conjunto completo ($800\times 50$ columnas: 6 numéricas estandarizadas + 43 One-Hot + 1 etiqueta). No obstante,
+para el entrenamiento real se implementó la separación correcta con \texttt{train\_test\_split(..., test\_size=0.2,
+stratify=y, random\_state=42)}: 640 filas de entrenamiento y 160 de prueba (49 características), ambas con exactamente
+8.12\,\% de legendarios, ajustando \texttt{StandardScaler} únicamente con entrenamiento (\texttt{fit\_transform}) y aplicando
+sus parámetros a prueba (\texttt{transform}).
+
+\section{Implementación comparativa y verificación de resultados}
+Las cuatro técnicas se implementaron de forma independiente en tres entornos:
+\begin{itemize}
+\item \textbf{Python nativo (sin \texttt{pandas} ni \texttt{scikit-learn}).} Lectura y escritura con \texttt{csv.DictReader} /
+\texttt{DictWriter} y cálculos con \texttt{math.sqrt}. Se eliminaron \texttt{Num} y \texttt{Name}, se sustituyeron los 386
+vacíos de \texttt{Type2} por \texttt{"None"}, se construyeron alfabéticamente las 43 columnas One-Hot (18+19+6) y se
+estandarizaron las 6 numéricas con desviación poblacional ($n$), comprobando medias finales iguales a $0.0$. Salida:
+\texttt{salidas/pokemon\_preprocesado\_nativo.csv} ($800\times 50$).
+\item \textbf{scikit-learn.} Uso de \texttt{SimpleImputer} (estrategia constante \texttt{"None"}), \texttt{OneHotEncoder}
+(\texttt{sparse\_output=False}, \texttt{dtype=int}, convirtiendo \texttt{Generation} a texto) y \texttt{StandardScaler}.
+Las medias y desviaciones aprendidas coincidieron con la versión nativa al tercer decimal. Salida:
+\texttt{pokemon\_preprocesado\_sklearn.csv} ($800\times 50$).
+\item \textbf{Weka Explorer (filtros).} Dado que el CSV incluye marca BOM y celdas vacías, se exportó primero a formato nativo
+ARFF (\texttt{pokemon\_weka.arff}) marcando los faltantes con \texttt{?}. Luego se aplicó la secuencia de filtros no
+supervisados de atributo: (1) \texttt{Remove} (\texttt{-R 1,2}), (2) \texttt{ReplaceMissingWithUserConstant}
+(\texttt{-A 2 -N None}, acotado al índice 2 para evitar agregar \texttt{None} a \texttt{Type1} y \texttt{Legendary}), (3)
+\texttt{NumericToNominal} (\texttt{-R 9}) para \texttt{Generation}, (4) \texttt{Standardize} \emph{antes} del One-Hot para
+no escalar las futuras columnas binarias, y (5) \texttt{NominalToBinary} (\texttt{-R 1,2,9},
+\texttt{transformAllValues=False}) para conservar intacta la etiqueta. Salida: \texttt{pokemon\_weka\_preprocessed.arff}
+($800\times 50$).
+\end{itemize}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l c l r X@{}}
+\toprule
+Comparación & Dim. & Subconjunto & Dif. máx. & Causa / interpretación \\
+\midrule
+Nativo vs scikit-learn & $800\times 50$ & Todas (50 cols., igual orden) & $5.33\times 10^{-15}$ & Redondeo de punto flotante (idénticos). \\
+\multirow{3}{*}{Weka vs scikit-learn} & \multirow{3}{*}{$800\times 50$} & One-Hot + clase (44 cols.) & $0.0$ & Coincidencia exacta bit a bit. \\
+& & 6 numéricas (sin corregir) & $4.55\times 10^{-3}$ & Weka usa DE muestral ($n-1$); sklearn poblacional ($n$). \\
+& & 6 numéricas ($\times\sqrt{800/799}$) & $4.99\times 10^{-7}$ & Redondeo a 6 decimales al exportar ARFF. \\
+\bottomrule
+\end{tabularx}
+\caption{Verificación cuantitativa entre las tres implementaciones del preprocesamiento.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/weka_resultado_inicio.png}
+\vspace{-0.25cm}
+\caption{Weka Explorer tras aplicar la cadena de filtros: 800 instancias, 50 atributos, \texttt{HP} estandarizado ($\mu=0$, $\sigma=1$, rango $-2.673$ a $7.274$) y distribución de la clase \texttt{Legendary} (rojo).}
+\end{figure}
+
+\section{Conclusiones}
+\begin{itemize}
+\item El dataset Pokémon plantea un problema de \textbf{clasificación binaria supervisada} (\texttt{Legendary}) con fuerte
+desbalance (8.12\,\% positivos), donde las seis estadísticas muestran señal clara (+25 a +54 puntos en legendarios) y
+correlación moderada sin redundancia.
+\item El análisis exploratorio justificó cada decisión: descartar \texttt{Num} y \texttt{Name}, imputar los 386 nulos
+estructurales de \texttt{Type2} con \texttt{"None"}, conservar los outliers reales, aplicar One-Hot a tipos y generación, y
+estandarizar las estadísticas con Z-score.
+\item La verificación cruzada demostró que \textbf{Python nativo, scikit-learn y Weka producen el mismo preprocesamiento}:
+diferencia de $5.33\times 10^{-15}$ entre nativo y scikit-learn, coincidencia exacta en variables binarias con Weka y
+$4.99\times 10^{-7}$ en numéricas tras compensar el factor muestral $\sqrt{n/(n-1)}$.
+\item El resultado es una matriz completamente numérica de $800\times 50$ columnas (49 entradas + 1 etiqueta), sin faltantes
+ni órdenes ficticios, preparada para entrenarse con división estratificada y ajuste de transformadores libre de fuga de datos.
+\end{itemize}
+
+\end{document}

@@ -3,7 +3,7 @@ titulo: Transformer
 aliases: [Transformer, Transformers, Attention is all you need, Encoder-only, Decoder-only, BERT, GPT]
 tags: [deep-learning, arquitecturas, secuencias]
 categoria: deep-learning
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # Transformer
@@ -37,3 +37,4 @@ Práctica 6: encoder–decoder 3+3 bloques (10.1 M parámetros) en Tatoeba → B
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — Transformer encoder–decoder (traducción), encoder clasificador y BERT mini (SNLI).
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — BERT mini (`google/bert_uncased_L-4_H-256_A-4`) en PubMed 20k RCT con análisis de atención, [[attention-rollout]] y [[lime]].

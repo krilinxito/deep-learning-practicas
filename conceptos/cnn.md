@@ -3,7 +3,7 @@ titulo: Red neuronal convolucional (CNN)
 aliases: [CNN, ConvNet, Red convolucional, Conv2D, Sequential CNN]
 tags: [deep-learning, arquitecturas, imagenes]
 categoria: deep-learning
-practicas: [practica1, practica3, practica4]
+practicas: [practica1, practica3, practica4, practica7]
 ---
 
 # Red neuronal convolucional (CNN)
@@ -81,3 +81,4 @@ llegaba a ≈ 89 %; en CIFAR-10 (objetos en cualquier posición, a color y con f
 - [[practica1/GUIA_DUMMIES|Práctica 1]] — mencionada como extensión (sprites de Pokémon).
 - [[practica3/GUIA_DUMMIES|Práctica 3]] — propuesta como siguiente paso: la DNN densa se estanca cerca del 90 % en Fashion-MNIST.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — CNN de 3 bloques en Keras y PyTorch sobre CIFAR-10 y SVHN; comparación con la DNN.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — CNN de 3 bloques con [[batch-normalization|BatchNorm]] y *global average pooling* en CIFAR-10, explicada con [[grad-cam]] y prueba de “tapar el centro”.

@@ -3,7 +3,7 @@ titulo: Matriz de confusión
 aliases: [Confusion matrix, ConfusionMatrixDisplay, Verdaderos positivos, Falsos positivos, Falsos negativos]
 tags: [fundamentos, evaluacion]
 categoria: fundamentos
-practicas: [practica2, practica3, practica4, practica5, practica6]
+practicas: [practica2, practica3, practica4, practica5, practica6, practica7]
 ---
 
 # Matriz de confusión
@@ -60,3 +60,4 @@ las imágenes promedio de la EDA.
 - [[practica4/GUIA_DUMMIES|Práctica 4]] — Perro → Gato (290) en CIFAR-10; 3 → 9 y confusiones hacia el 1 en SVHN.
 - [[practica5/GUIA_DUMMIES|Práctica 5]] — ICBHI: Normal ↔ Crepitación es la confusión dominante; “Ambas” nunca se acierta.
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — matrices de 3 clases en SNLI: *Neutral* es la más confundida.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — matrices de confusión en los 4 dominios (incluidos los falsos “normales” en ECG5000 y las tasas TPR/FPR por sexo en Adult).

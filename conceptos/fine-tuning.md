@@ -3,7 +3,7 @@ titulo: Fine-tuning (ajuste fino) de modelos preentrenados
 aliases: [Fine-tuning, Ajuste fino, Modelo preentrenado, Preentrenamiento, BERT, Hugging Face, AdamW, Warmup, Calentamiento, get_linear_schedule_with_warmup]
 tags: [deep-learning, entrenamiento]
 categoria: deep-learning
-practicas: [practica6]
+practicas: [practica6, practica7]
 ---
 
 # Fine-tuning (ajuste fino) de modelos preentrenados
@@ -37,3 +37,4 @@ Práctica 6: BERT mini (`google/bert_uncased_L-4_H-256_A-4`, 11 M parámetros), 
 
 ## Aparece en
 - [[practica6/GUIA_DUMMIES|Práctica 6]] — ajuste fino de BERT mini en SNLI.
+- [[practica7/GUIA_DUMMIES|Práctica 7]] — ajuste fino de BERT mini (2 épocas, AdamW, *warmup* lineal del 10 %) en PubMed 20k RCT con `attn_implementation="eager"`.
